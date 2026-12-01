@@ -7,6 +7,9 @@
  *       Category (→ branch) read from jobCategoryUUID via WorkflowMax's job category list.
  *       Job value = the job's own accepted master quote (job lists now include quotes) — before this every job
  *       showed the same old quote ($3,665). No Category → Branch custom field on the accepted quote.
+ *       Never ADDs a job whose finish date has passed; internal jobs (No job opened, Uncharged time, Waste drop-off) skipped;
+ *       no Category / Branch → branch from the site address (postcode, town / suburb); new job with no class → class left blank,
+ *       flagged 'class not set' in the schedule (needClass = 'unknown').
  *   v7: every approved/paid invoice of the last 4 months is listed in the WFM_Invoices sheet (one row per job),
  *       which the schedule's Admin → Work vs invoicing report reads. Read-only, as always.
  *       Open WorkflowMax jobs are listed in WFM_Jobs every 6 h, so the report can show jobs in WorkflowMax that
@@ -396,7 +399,36 @@ function wfmCategory_(job) {
   }
   return '';
 }
-/** Branch: job Category first ("Auckland Region"), then a Branch custom field. */
+/** No Category and no Branch field: work the branch out from the site address (NZ postcode, then town / suburb names). */
+const WFM_PLACES = {
+  Auckland: ['auckland','manukau','papatoetoe','otahuhu','onehunga','remuera','epsom','ponsonby','grey lynn','mt eden','mount eden','mt albert','mount albert',
+    'mt roskill','mount roskill','glendowie','st heliers','howick','pakuranga','botany','flat bush','takanini','papakura','pukekohe','drury','manurewa','mangere',
+    'henderson','glen eden','titirangi','new lynn','avondale','point chevalier','pt chevalier','westmere','herne bay','devonport','takapuna','northcote','glenfield',
+    'albany','browns bay','orewa','silverdale','whangaparaoa','warkworth','kumeu','hobsonville','west harbour','massey','te atatu','lynfield','blockhouse bay',
+    'hillsborough','three kings','ellerslie','penrose','mt wellington','mount wellington','panmure','glen innes','st johns','kohimarama','mission bay','parnell',
+    'newmarket','grafton','freemans bay','east tamaki','bucklands beach','half moon bay','beachlands','waiheke','birkenhead','milford','mairangi bay','torbay',
+    'sunnynook','forrest hill','beach haven','otara','wiri','sandringham','kingsland','onehunga','royal oak','greenlane','meadowbank','orakei','st marys bay',
+    'helensville','wellsford','waiuku','clevedon','karaka','red beach','stanmore bay','gulf harbour','swanson','ranui','sunnyvale','oratia','waterview','mt albert'],
+  Wellington: ['wellington','lower hutt','upper hutt','petone','porirua','titahi bay','tawa','johnsonville','karori','kelburn','miramar','kilbirnie','newtown',
+    'island bay','lyall bay','evans bay','seatoun','khandallah','ngaio','wadestown','thorndon','te aro','brooklyn','paraparaumu','waikanae','kapiti','plimmerton',
+    'whitby','eastbourne','wainuiomata','stokes valley','naenae','taita','masterton','featherston','martinborough','carterton','otaki','raumati','pukerua bay',
+    'churton park','newlands','strathmore','hataitai','roseneath','mt victoria','mount victoria','oriental bay','berhampore','vogeltown','crofton downs','tawa','epuni','waterloo','alicetown','moera','avalon','trentham','heretaunga','silverstream'],
+  Christchurch: ['christchurch','canterbury','rolleston','burnham','lincoln','prebbleton','rangiora','kaiapoi','woodend','ashburton','timaru','riccarton','sumner',
+    'papanui','hornby','halswell','cashmere','addington','sydenham','linwood','shirley','avonhead','ilam','fendalton','merivale','st albans','redwood','belfast',
+    'akaroa','darfield','oxford','amberley','nelson','richmond','motueka','stoke','tahunanui','blenheim','picton','wigram','spreydon','beckenham','opawa','woolston',
+    'ferrymead','new brighton','parklands','aranui','bryndwr','burnside','harewood','bishopdale','northwood','westmorland','hoon hay','aidanfield','west melton',
+    'leeston','southbridge','pegasus','temuka','geraldine','methven','kaikoura','hanmer','mapua','wakefield','brightwater','takaka','golden bay']
+};
+function wfmBranchFromAddress_(text) {
+  const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ') + ' ';
+  const pc = (t.match(/ (\d{4}) /g) || []).map(x => Number(x.trim())).filter(n => n >= 100 && n <= 9999).pop();
+  if (pc) { if (pc >= 600 && pc <= 2699) return 'Auckland'; if (pc >= 5000 && pc <= 6999) return 'Wellington'; if (pc >= 7000 && pc <= 8999) return 'Christchurch'; }
+  for (const b of WFM.BRANCHES) for (const w of (WFM_PLACES[b] || [])) if (t.indexOf(' ' + w + ' ') >= 0) return b;
+  return '';
+}
+/** Internal WorkflowMax jobs (admin time, drop-off service…) — never put on the schedule. */
+function wfmInternalJob_(j) { return /no job opened|uncharged time|waste drop.?off service|^internal|^admin|annual leave|sick leave|staff training/i.test(String(j.name || '')); }
+/** Branch: job Category first ("Auckland Region"), then a Branch custom field, the quote's Branch field, then the address. */
 function wfmBranch_(job) {
   const cat = wfmCategory_(job).toLowerCase();
   if (cat) {
@@ -411,6 +443,7 @@ function wfmBranch_(job) {
     for (const q of qs) { const f = (q.customFields || []).find(x => String(x.name).toLowerCase() === 'branch'); const n = f && String(f.value || '').toLowerCase();
       const hit = n && (WFM.BRANCHES.find(x => n.indexOf(x.toLowerCase()) >= 0) || (/canterbury|nelson/.test(n) ? 'Christchurch' : '')); if (hit) { b = hit; break; } }
   }
+  if (!b && !wfmInternalJob_(job)) b = wfmBranchFromAddress_([wfmCF_(job, WFM.CF_ADDRESS), job.name, job.description].join(' '));
   return b;
 }
 /** Class: "Class B - …" at the start of the description, then Friable / Non-Friable ticks, then a Class custom field. */
@@ -528,7 +561,8 @@ function wfmAudit() {
     let ck = {}; if (r) { try { ck = JSON.parse(r[17] || '{}'); } catch (e) {} }
     const sDone = r && (String(r[13]) === 'Y' || ck.closeout === 'invoiced'), sDel = r && String(r[14]) === 'Y';
     const issues = [];
-    if (!br) issues.push('Category "' + (wfmCategory_(j) || 'blank') + '" is not a branch');
+    if (!br && !wfmInternalJob_(j)) issues.push('Category "' + (wfmCategory_(j) || 'blank') + '" is not a branch — no branch found from the address either');
+    else if (br && !wfmCategory_(j) && active) issues.push('No Category in WorkflowMax — branch worked out as ' + br + ' (quote Branch field / address)');
     if (active && !start) issues.push('No start date');
     if (active && !j.dueDate) issues.push('No due date');
     if (start && finish && finish < start) issues.push('Due date before start date');
@@ -554,8 +588,10 @@ function wfmAudit() {
     else if (onHold) action = r && !ck.closeout ? 'Set On hold' : (r ? 'Nothing' : 'Nothing (not on schedule)');
     else if (closed && !active) action = r && !sDone ? 'Mark $ Invoiced' : 'Nothing';
     else if (!active) action = 'Nothing (' + (status || 'no status') + ')';
+    else if (wfmInternalJob_(j)) action = 'Nothing (internal WorkflowMax job)';
     else if (!br) action = 'Skip — no branch';
-    else if (!r) action = 'ADD to ' + br;
+    else if (!r && finish && finish < Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd')) action = 'Nothing (finish date passed — not added)';
+    else if (!r) action = 'ADD to ' + br + (cls ? '' : ' (class left blank — flagged)');
     else action = sDone ? 'Nothing (re-opened for wages)' : 'Link / keep schedule dates';
     const key = action.startsWith('ADD') ? 'add' : action.startsWith('Mark') ? 'close' : action.startsWith('Set On') ? 'hold' : action.startsWith('Take') ? 'cancel' : action.startsWith('Link') ? 'update' : action.startsWith('Nothing (') && !r ? 'notReady' : 'none';
     tally[key]++; if (issues.length) tally.problems++;
@@ -644,11 +680,15 @@ function wfmRun_(dryRun) {
       const cancelled = wfmIn_(status, WFM.CANCELLED_STATUSES);
       const jobNo = String(j.jobNumber || '').trim();
       if (!jobNo) continue;
+      if (wfmInternalJob_(j)) { summary.skipped.push(jobNo + ' (internal WorkflowMax job)'); continue; }
 
       const found = wfmFind_(book, j.uuid, jobNo, wfmCF_(j, WFM.CF_ADDRESS) || j.name || '', wfmBranch_(j));   // { branch, idx, how } or null
       if (found && found.how === 'address') summary.linked.push(jobNo + ' → matched by address to "' + (book[found.branch].rows[found.idx][1] || 'no job no') + '" ' + book[found.branch].rows[found.idx][3]);
       if (!found && !active) { summary.skipped.push(jobNo + ' (' + (status || 'no status') + ')'); continue; }
 
+      // never ADD a job whose finish date has already passed (old jobs left open in WorkflowMax)
+      if (!found && active) { const fin = wfmDate_(j.dueDate) || wfmDate_(j.startDate); const today = Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd');
+        if (fin && fin < today) { summary.skipped.push(jobNo + ' (finished ' + fin + ' — not added)'); continue; } }
       let branch = wfmBranch_(j) || (found ? found.branch : '');
       if (!branch) { summary.skipped.push(jobNo + ' (category "' + wfmCategory_(j) + '" is not a branch)'); continue; }
 
@@ -711,7 +751,7 @@ function wfmRun_(dryRun) {
       set(1, jobNo, 'job no');
       const handPicked = ['Roof', 'Meth', 'Mould', 'Needle', 'AB'].indexOf(String(row[2])) >= 0 && prev;   // classes set in the schedule stay
       if (cls && !handPicked) set(2, cls, 'class');
-      if (!prev && !cls && (wfmTick_(j, WFM.CF_TESTING) || wfmTick_(j, WFM.CF_RESTORATION))) w.needClass = wfmTick_(j, WFM.CF_TESTING) ? 'testing' : 'restoration';   // new job only — cleared in the schedule
+      if (!prev && !cls) w.needClass = wfmTick_(j, WFM.CF_TESTING) ? 'testing' : wfmTick_(j, WFM.CF_RESTORATION) ? 'restoration' : 'unknown';   // new job only: class left blank, flagged in the schedule until someone picks it
       set(3, site, 'site');
       set(4, value || '', 'value');
       // ── dates: the schedule wins once someone has set them by hand.
