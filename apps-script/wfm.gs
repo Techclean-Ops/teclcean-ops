@@ -8,6 +8,7 @@
  *       Category (→ branch) read from jobCategoryUUID via WorkflowMax's job category list.
  *       Job value = the job's own accepted master quote (job lists now include quotes) — before this every job
  *       showed the same old quote ($3,665). No Category → Branch custom field on the accepted quote.
+ *       Status names compared without punctuation (WorkflowMax's is 'Open Wages.'). Final Invoice closes the schedule job.
  *       Never ADDs a job whose finish date has passed; internal jobs (No job opened, Uncharged time, Waste drop-off) skipped;
  *       no Category / Branch → branch from the site address (postcode, town / suburb); new job with no class → class left blank,
  *       flagged 'class not set' in the schedule (needClass = 'unknown').
@@ -275,7 +276,8 @@ function wfmCF_(job, fieldName) {
   const v = f.value != null ? f.value : (f.text || f.selectedOption || '');
   return typeof v === 'object' ? (v.name || v.value || '') : String(v).trim();
 }
-const wfmIn_ = (name, list) => list.some(s => s.toLowerCase() === String(name || '').trim().toLowerCase());
+const _wfmStNorm = x => String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();   // 'Open Wages.' = 'Open Wages'
+const wfmIn_ = (name, list) => list.some(s => _wfmStNorm(s) === _wfmStNorm(name));
 function wfmDate_(v) { if (!v) return ''; const d = new Date(v); return isNaN(d) ? String(v).slice(0, 10) : Utilities.formatDate(d, WFM.TZ, 'yyyy-MM-dd'); }
 function wfmTick_(job, name) {
   const cf = (job.customFields || []).find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase());
