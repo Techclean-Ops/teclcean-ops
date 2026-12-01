@@ -656,8 +656,9 @@ function wfmAudit() {
 
 let _wfmSinceDays = 0;   // set by the full checks below: look back this many days instead of since the last run
 function wfmRun_(dryRun) {
+  // The schedule's sheet lock is shared with staff saves (doPost waits up to 25 s), so it is only taken for the short
+  // read-compare-write step — every WorkflowMax call (the slow part) happens before it.
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(30000)) return { skipped: 'busy' };
   try {
     const pr = wfmProps_();
     const paused = pr.getProperty('WFM_PAUSED');
@@ -677,7 +678,10 @@ function wfmRun_(dryRun) {
       jobs.push.apply(jobs, list);
       if (list.length < 100) break;
     }
+    // warm the client / manager name cache now (WorkflowMax calls) so nothing slow runs while the sheet is locked
+    jobs.forEach(j => { try { wfmName_('client', j.clientUUID); wfmName_('staff', j.jobManagerUUID); } catch (e) {} });
 
+    if (!lock.tryLock(30000)) return { skipped: 'busy' };
     const ss = SpreadsheetApp.openById(SHEET_ID);
     const book = wfmReadBook_(ss);                    // { branch: {rows:[], byNo:{}, byWfm:{}} }
     const now = new Date().toISOString();
@@ -881,7 +885,7 @@ function wfmRun_(dryRun) {
   } catch (e) {
     wfmLog_('Import error: ' + e.message);
     throw e;
-  } finally { lock.releaseLock(); }
+  } finally { try { lock.releaseLock(); } catch (e) {} }
 }
 
 function wfmReadBook_(ss) {
@@ -1360,3 +1364,10 @@ function wfmJobCheck(nos) {
 
 /** Writes the full 200-day check (same rules as the 5-minute import, incl. the safety limits). Run wfmCloseList first. */
 function wfmFullRun() { _wfmSinceDays = 200; const r = wfmRun_(false); Logger.log(JSON.stringify({ closed: r.closed, added: r.added, stopped: r.stopped || null, paused: r.paused || null })); }
+
+/** Run once by hand: asks Google for the Google Drive permission the daily schedule backup needs
+ *  (it was left unticked when the script was first approved). Tick "Google Drive" and click Allow. */
+function wfmAllowDrive() {
+  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/drive']);
+  Logger.log('Drive permission OK — backups can run. Folder: ' + (DriveApp.getFoldersByName(WFM.BACKUP_FOLDER).hasNext() ? WFM.BACKUP_FOLDER + ' (exists)' : WFM.BACKUP_FOLDER + ' (created on the first backup)'));
+}
