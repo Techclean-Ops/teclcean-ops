@@ -213,7 +213,7 @@ function wfmGet_(path) {
       headers: { Authorization: 'Bearer ' + wfmToken_(), 'account-id': wfmAccountId_(), Accept: 'application/json' }
     });
     const code = res.getResponseCode();
-    if (code === 429) { Utilities.sleep(Math.min(30, Number(res.getHeaders()['Retry-After'] || 5)) * 1000); continue; }
+    if (code === 429) { if (_wfmDeadline && Date.now() > _wfmDeadline) throw new Error('GET ' + path + ' rate-limited (time limit)'); Utilities.sleep(Math.min(30, Number(res.getHeaders()['Retry-After'] || 5)) * 1000); continue; }
     if (code === 401 && attempt === 0) { wfmProps_().setProperty('WFM_TOKEN_EXPIRES', '0'); continue; }
     if (code !== 200) throw new Error('GET ' + path + ' → ' + code + ' ' + res.getContentText().slice(0, 200));
     return JSON.parse(res.getContentText());
@@ -279,6 +279,7 @@ function wfmTick_(job, name) {
 /** Job category name — the API may give it as an object, a name, or a UUID to look up. */
 /** Job value = the accepted (current) quote's amount EXCLUDING GST. Cached 6 h per job. Falls back to Budget /
  *  Estimated Billings only if no accepted quote is found. Returns { value, source }. */
+let _wfmDeadline = 0;   // set by long runs (audit): after this time, no new WorkflowMax quote lookups — cached values only
 function wfmJobValue_(j) {
   const num = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? n : 0; };
   const exTax = q => { for (const k of ['amountExcludingTax', 'amountExTax', 'amountExcludingGST', 'totalExcludingTax', 'subTotal', 'subtotal', 'amount', 'total']) { const n = num(q[k]); if (n > 0) return n; } return 0; };
@@ -288,6 +289,7 @@ function wfmJobValue_(j) {
   let quotes = Array.isArray(own) ? own : own ? [own] : null;
   if (!quotes) {
     const hit = cache.get(key); if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+    if (_wfmDeadline && Date.now() > _wfmDeadline) return { value: 0, source: 'not looked up yet', quote: '', later: true };
     quotes = [];
     for (const q of ['quotes?jobUUID=' + j.uuid, 'jobs/' + j.uuid + '/quotes']) {
       try { const l = wfmList_(wfmGet_(q)); if (l.length) { quotes = l; break; } } catch (e) { /* try the next form */ }
@@ -467,6 +469,7 @@ function wfmTest() { const r = wfmRun_(true); Logger.log(JSON.stringify(r, null,
  * Returns (and logs) the link to the new spreadsheet.
  */
 function wfmAudit() {
+  _wfmDeadline = Date.now() + 4 * 60000;   // Google stops a run at 6 min — leave time to write the report; quote values fill in over re-runs (cached 6 h)
   const statuses = wfmStatusMap_();
   const pull = q => { const out = []; for (let page = 1; page <= 50; page++) { const l = wfmList_(wfmGet_(q + '&pageSize=100&page=' + page)); out.push.apply(out, l); if (l.length < 100) break; } return out; };
   const claimsMap = wfmClaimsMap_();
@@ -501,8 +504,9 @@ function wfmAudit() {
     if (active && !start) issues.push('No start date');
     if (active && !j.dueDate) issues.push('No due date');
     if (start && finish && finish < start) issues.push('Due date before start date');
-    if (active && !value) issues.push('No accepted quote / value');
-    if (active && value && jv.source !== 'accepted quote') issues.push('Value from ' + jv.source + ' (no accepted quote found)');
+    if (jv.later) tally.later = (tally.later || 0) + 1;
+    else if (active && !value) issues.push('No accepted quote / value');
+    if (!jv.later && active && value && jv.source !== 'accepted quote') issues.push('Value from ' + jv.source + ' (no accepted quote found)');
     if (active && !cls && wfmTick_(j, WFM.CF_TESTING)) issues.push('Asbestos/Mould Testing — pick the class in the schedule');
     else if (active && !cls && wfmTick_(j, WFM.CF_RESTORATION)) issues.push('Restoration/Other — pick Meth, Mould or Needle sweep in the schedule');
     else if (active && !cls) issues.push('Class unknown (Description / Friable ticks)');
@@ -510,7 +514,7 @@ function wfmAudit() {
       if (br && f.branch !== br) issues.push('Branch differs: schedule ' + f.branch + ', WFM ' + br);
       if (active && start && String(r[8]) && String(r[8]) !== start) issues.push('Start differs: schedule ' + fmt(String(r[8])) + ', WFM ' + fmt(start));
       if (active && finish && String(r[9]) && String(r[9]) !== finish) issues.push('Finish differs: schedule ' + fmt(String(r[9])) + ', WFM ' + fmt(finish));
-      if (active && value && Math.abs((Number(r[4]) || 0) - value) > 1) issues.push('Value differs: schedule $' + Math.round(Number(r[4]) || 0) + ', WFM $' + Math.round(value));
+      if (!jv.later && active && value && Math.abs((Number(r[4]) || 0) - value) > 1) issues.push('Value differs: schedule $' + Math.round(Number(r[4]) || 0) + ', WFM $' + Math.round(value));
       if (active && sDone) issues.push('Closed in schedule but ' + status + ' in WFM');
       if (f.how === 'address') issues.push('Matched by ADDRESS to schedule job "' + (r[1] || 'no job no') + '" — check it is the same job');
     } else if (active && br) {
@@ -566,10 +570,11 @@ function wfmAudit() {
     ['Would mark $ Invoiced', tally.close], ['Would set On hold', tally.hold], ['Would take off (cancelled)', tally.cancel],
     ['WorkflowMax jobs with a problem to check', tally.problems], ['Open schedule jobs not open in WorkflowMax', onlyRows.length],
     ['Report', out.getUrl()]]);
+  if (tally.later) s3.getRange(13, 1, 1, 2).setValues([['Job values not looked up yet (WorkflowMax speed limit) — run wfmAudit again for a complete report', tally.later]]).setFontColor('#B45309');
   s3.getRange(1, 1).setFontWeight('bold');
   [s1, s2, s3].forEach(sh => sh.autoResizeColumns(1, sh.getLastColumn()));
   wfmLog_('Full check run — report: ' + out.getUrl() + ' (nothing changed)');
-  Logger.log('WorkflowMax check report: ' + out.getUrl());
+  Logger.log('WorkflowMax check report: ' + out.getUrl() + (tally.later ? '  — ' + tally.later + ' job values not looked up yet: run wfmAudit again' : '  — complete'));
   return out.getUrl();
 }
 
