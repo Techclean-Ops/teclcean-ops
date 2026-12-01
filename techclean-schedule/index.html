@@ -877,6 +877,11 @@ body.tv .bd-res{font-size:12px}
 body.tv .bd-hide-tv{display:none!important}
 .bd-clock{display:none!important}
 body.tv #version-tag{display:none}
+.bd-click{cursor:pointer}.bd-click:hover{outline:1px solid rgba(255,255,255,.25)}
+body.tv .bd-click{cursor:default}body.tv .bd-click:hover{outline:none}
+#sec-body.bd-brk{width:min(980px,96vw);max-height:88vh;overflow:auto}
+.bd-brk-h{font-size:13px;margin:14px 0 2px;color:var(--c-white)}
+.bd-brk-t td.site{max-width:280px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Resources: alert cards sit in a row of tiles under the crew grid (was a narrow column on the right) */
 #rs-wrap.rs-wrap{flex-direction:column;align-items:stretch;gap:14px}
 #rs-wrap .rs-gridbox{flex:none;max-height:72vh}
@@ -1480,6 +1485,7 @@ body.light .wfm-b.dates{background:#F6E8DF}
 body.light .hc-wfm{color:#09409A}
 body.light .hc-wfm b{color:#A07C03}
 body.light .wfm-note{color:#404246;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.3)}
+body.light .bd-click:hover{outline:1px solid rgba(0,0,0,0.325)}
 body.light .bd-split{background:rgba(0,0,0,0.098)}
 body.light .ag-wk{color:#8A8B8E}
 body.light .ag-day{background:#EEEEF0;border:1px solid #CACCCF}
@@ -1608,6 +1614,7 @@ body.light #theme-btn{background:#FFFFFF}
 body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 </style><!--/light-css-->
+
 
 
 
@@ -2736,7 +2743,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v111-202612011710';
+const APP_VERSION = 'v112-202612011720';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -6018,6 +6025,65 @@ function _jobWorkDays(j){
   _wdMemo.set(j.id,{k:key,d}); return d;
 }
 const _fmtK=v=>'$'+Math.round(v).toLocaleString('en-NZ');
+// ── Board tiles → click for a breakdown (jobs / invoices behind the number) ──
+const _BD={};
+function bdBreak(kind, ym){
+  if(document.body.classList.contains('tv')) return;
+  const br=_BD.br||S.branch, today=dsOf(new Date()), act=_BD.active||[];
+  const nm=ym?MONTHS[+ym.slice(5,7)-1]+' '+ym.slice(0,4):'';
+  const sum=(l,f)=>l.reduce((t,x)=>t+(f(x)||0),0);
+  const csv=[]; let title='', body='';
+  const jtbl=(rows,cols)=>`<table class="iv-tbl bd-brk-t"><thead><tr>${cols.map(c=>`<th class="${c[2]||''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr ${r._id?`onclick="document.getElementById('sec-overlay').classList.remove('open');editJob('${r._id}')" style="cursor:pointer"`:''}>${cols.map(c=>`<td class="${c[2]||''}">${c[1](r)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" style="color:var(--c-muted)">None</td></tr>`}</tbody></table>`;
+  const dt=j=>j.start?_fmtD(j.start)+(j.finish&&j.finish!==j.start?' – '+_fmtD(j.finish):''):'no dates';
+  const why=(j,y,m)=>{ const k=y+'-'+String(m+1).padStart(2,'0'), c=Number(jobClaims(j)[k])||0; if(c) return 'progress claim (invoiced)'; if(claimedTotal(j)>0) return 'rest of job after claims'; if(j.finish<today) return '<span class="iv-flag warn">finished — not invoiced</span>'; if(j.start>today) return 'starts '+_fmtD(j.start); return 'running'; };
+  if(kind==='pipe'){
+    const rows=act.map(j=>({_id:j.id,j,v:jobOpenVal(j)})).filter(x=>x.v>0.5).sort((a,b)=>String(a.j.start).localeCompare(b.j.start));
+    title=`Pipeline — ${br}`; const tot=sum(rows,x=>x.v);
+    body=`<div class="iv-note">Every open job's value still to invoice (less any progress claims already made). ${rows.length} jobs · <b>${_fmtK(tot)}</b></div>`+jtbl(rows,[['Job',x=>_esc(x.j.jobno||'—')],['Site',x=>_esc(x.j.site||''),'site'],['Dates',x=>dt(x.j)],['Job value',x=>_fmtK(Number(x.j.val)||0),'n'],['Claimed',x=>claimedTotal(x.j)?_fmtK(claimedTotal(x.j)):'—','n'],['Still to invoice',x=>'<b>'+_fmtK(x.v)+'</b>','n']]);
+    csv.push(['Job','Site','Start','Finish','Job value','Claimed','Still to invoice']); rows.forEach(x=>csv.push([x.j.jobno,x.j.site,x.j.start,x.j.finish,Math.round(Number(x.j.val)||0),Math.round(claimedTotal(x.j)),Math.round(x.v)]));
+  } else if(kind==='mon'){
+    const y=+ym.slice(0,4), m=+ym.slice(5,7)-1;
+    const rows=act.map(j=>({_id:j.id,j,v:pipelineMonthVal(j,y,m)})).filter(x=>x.v>0.5).sort((a,b)=>b.v-a.v);
+    const wd=j=>{ let all=_jobWorkDays(j); const inM=all.filter(d=>d.slice(0,7)===ym).length;
+      if(claimedTotal(j)>0){ const cl=jobClaims(j), lastK=Object.keys(cl).filter(k=>Number(cl[k])).sort().pop(), now=new Date();
+        const c1=dsOf(new Date(now.getFullYear(),now.getMonth(),1)), c2=lastK?dsOf(new Date(+lastK.slice(0,4),+lastK.slice(5,7),1)):c1, c3=j.start.slice(0,8)+'01';
+        const from=[c1,c2,c3].sort().pop(); all=all.filter(d=>d>=from); return inM+' of '+all.length+' left'; }
+      return inM+' of '+all.length; };
+    title=`${nm} pipeline — ${br}`; const tot=sum(rows,x=>x.v);
+    body=`<div class="iv-note">Each job's share of ${nm}: by working days in the month, or the progress claim for the month. ${rows.length} jobs · <b>${_fmtK(tot)}</b></div>`+jtbl(rows,[['Job',x=>_esc(x.j.jobno||'—')],['Site',x=>_esc(x.j.site||''),'site'],['Dates',x=>dt(x.j)],['Days in '+nm.slice(0,3),x=>wd(x.j)],['Job value',x=>_fmtK(Number(x.j.val)||0),'n'],[nm.slice(0,3)+' value',x=>'<b>'+_fmtK(x.v)+'</b>','n'],['',x=>why(x.j,y,m)]]);
+    csv.push(['Job','Site','Start','Finish','Working days in month','Job value',nm+' value','Note']); rows.forEach(x=>csv.push([x.j.jobno,x.j.site,x.j.start,x.j.finish,wd(x.j),Math.round(Number(x.j.val)||0),Math.round(x.v),why(x.j,y,m).replace(/<[^>]+>/g,'')]));
+  } else if(kind==='past'){
+    const y=+ym.slice(0,4), m=+ym.slice(5,7)-1;
+    const iv=(S.wfmInvoices||[]).filter(x=>String(x.d).slice(0,7)===ym&&x.br===br).sort((a,b)=>String(a.jn).localeCompare(b.jn));
+    const byNo={}; S.jobs.filter(j=>!j._del).forEach(j=>{ byNo[String(j.jobno||'').trim().toUpperCase()]=j; });
+    const open=act.filter(j=>!(Number(jobClaims(j)[ym])>0)).map(j=>({_id:j.id,j,v:pipelineMonthVal(j,y,m)})).filter(x=>x.v>0.5).sort((a,b)=>b.v-a.v);
+    const it=sum(iv,x=>+x.amt), ot=sum(open,x=>x.v);
+    title=`${nm} — ${br}`;
+    body=`<div class="mg-tiles" style="margin:4px 0 10px"><div class="mg-tile inv"><div class="l">Invoiced in ${nm}</div><div class="v">${_fmtK(it)}</div><div class="s">${iv.length} invoices · WorkflowMax, ex GST</div></div><div class="mg-tile ${ot>0.5?'warn':'ok'}"><div class="l">Still to invoice</div><div class="v">${_fmtK(ot)}</div><div class="s">${open.length} open jobs with ${nm.slice(0,3)} work</div></div></div>
+      <h4 class="bd-brk-h">Invoiced in ${nm} (matches the WorkflowMax invoice report)</h4>`+
+      jtbl(iv.map(x=>Object.assign({_id:(byNo[String(x.jn||'').toUpperCase()]||{}).id},x)),[['Invoice',x=>_esc(x.no)],['Date',x=>_fmtD(x.d)],['Job',x=>_esc(x.jn||'')],['Job / site',x=>_esc(x.nm||''),'site'],['Client',x=>_esc(x.cl||'')],['Type',x=>_esc(String(x.ty||'').replace(' Invoice',''))],['Ex GST',x=>'<b>'+_fmtK(+x.amt)+'</b>','n']])+
+      `<h4 class="bd-brk-h">Still to invoice — open jobs with ${nm} work</h4>`+
+      jtbl(open,[['Job',x=>_esc(x.j.jobno||'—')],['Site',x=>_esc(x.j.site||''),'site'],['Dates',x=>dt(x.j)],[nm.slice(0,3)+' value',x=>'<b>'+_fmtK(x.v)+'</b>','n'],['',x=>why(x.j,y,m)]]);
+    csv.push(['Invoiced in '+nm]); csv.push(['Invoice','Date','Job','Job / site','Client','Type','Ex GST']); iv.forEach(x=>csv.push([x.no,x.d,x.jn,x.nm,x.cl,x.ty,x.amt])); csv.push(['','','','','','Total',Math.round(it*100)/100]); csv.push([]);
+    csv.push(['Still to invoice']); csv.push(['Job','Site','Start','Finish',nm+' value','Note']); open.forEach(x=>csv.push([x.j.jobno,x.j.site,x.j.start,x.j.finish,Math.round(x.v),why(x.j,y,m).replace(/<[^>]+>/g,'')])); csv.push(['','','','Total',Math.round(ot)]);
+  } else if(kind==='toinv'){
+    const rows=(_BD.toInv||[]).map(j=>({_id:j.id,j})); title=`Finished · to invoice — ${br}`;
+    body=`<div class="iv-note">Jobs marked Finished on the schedule, waiting to be invoiced. ${rows.length} jobs · <b>${_fmtK(sum(rows,x=>Number(x.j.val)))}</b></div>`+jtbl(rows,[['Job',x=>_esc(x.j.jobno||'—')],['Site',x=>_esc(x.j.site||''),'site'],['Dates',x=>dt(x.j)],['Value',x=>'<b>'+_fmtK(Number(x.j.val)||0)+'</b>','n']]);
+    csv.push(['Job','Site','Start','Finish','Value']); rows.forEach(x=>csv.push([x.j.jobno,x.j.site,x.j.start,x.j.finish,Math.round(Number(x.j.val)||0)]));
+  } else if(kind==='comp'){
+    const rows=(_BD.comp||[]).map(o=>({_id:o.j.id,j:o.j,v:o.v})).sort((a,b)=>b.v-a.v); title=`Completed · ${MONTHS[+_BD.compMk.slice(5,7)-1]} — ${br}`;
+    body=`<div class="iv-note">Work completed this month: progress claims made this month, otherwise this month's share of working days on jobs that are closed off or past their finish. ${rows.length} jobs · <b>${_fmtK(sum(rows,x=>x.v))}</b></div>`+jtbl(rows,[['Job',x=>_esc(x.j.jobno||'—')],['Site',x=>_esc(x.j.site||''),'site'],['Dates',x=>dt(x.j)],['Status',x=>closeoutOf(x.j)==='invoiced'?'$ Invoiced':closeoutOf(x.j)==='finished'?'Finished':'Open'],['This month',x=>'<b>'+_fmtK(x.v)+'</b>','n']]);
+    csv.push(['Job','Site','Start','Finish','Status','This month']); rows.forEach(x=>csv.push([x.j.jobno,x.j.site,x.j.start,x.j.finish,closeoutOf(x.j)||'open',Math.round(x.v)]));
+  }
+  _BD.csv=csv; _BD.csvName=(title.replace(/[^A-Za-z0-9]+/g,'_'))+'.csv';
+  document.getElementById('sec-body').innerHTML=`<h3>${_esc(title)}</h3>${body}<div class="dup-btns"><button class="btn btn-ghost" onclick="bdBreakCsv()">⬇ Download (Excel)</button><span style="flex:1"></span><button class="btn btn-ghost" onclick="document.getElementById('sec-overlay').classList.remove('open')">Close</button></div>`;
+  document.getElementById('sec-body').classList.add('bd-brk');
+  document.getElementById('sec-overlay').classList.add('open');
+}
+function bdBreakCsv(){
+  const q=v=>{ v=v==null?'':String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+(_BD.csv||[]).map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'})); a.download=_BD.csvName||'breakdown.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
 function renderBoardStats(start,end){
   const br=S.branch, today=dsOf(new Date());
   const active=S.jobs.filter(j=>j.branch===br&&!j._del&&!j.done);
@@ -6030,7 +6096,8 @@ function renderBoardStats(start,end){
   const now=new Date(); if(!months.length) add(now.getFullYear(),now.getMonth());
   months.sort((a,b)=>a[0]*12+a[1]-(b[0]*12+b[1]));
   const cap=(S.staff[br]||[]).length, alloc=dailyAllocV2(S.jobs.filter(j=>j.branch===br&&!j._del),today);
-  let h=`<div class="bd-stat pipe"><div class="l">Pipeline · total</div><div class="v">${_fmtK(total)}</div><div class="s">${active.length} open job${active.length!==1?'s':''}</div></div>`;
+  _BD.br=br; _BD.active=active;
+  let h=`<div class="bd-stat pipe bd-click" onclick="bdBreak('pipe')" title="Click for the job list"><div class="l">Pipeline · total</div><div class="v">${_fmtK(total)}</div><div class="s">${active.length} open job${active.length!==1?'s':''}</div></div>`;
   const curK=now.getFullYear()*12+now.getMonth(), invs=S.wfmInvoices||[];
   months.forEach(([y,m])=>{
     const cur=y===now.getFullYear()&&m===now.getMonth(), ym=y+'-'+String(m+1).padStart(2,'0');
@@ -6038,15 +6105,16 @@ function renderBoardStats(start,end){
       // a month that's over: what was actually invoiced (WorkflowMax, ex GST) — same as the WorkflowMax invoice report for the branch
       const iv=invs.filter(x=>String(x.d).slice(0,7)===ym&&x.br===br), tot=iv.reduce((t,x)=>t+(Number(x.amt)||0),0);
       const open=active.filter(j=>!(Number(jobClaims(j)[ym])>0)).reduce((t,j)=>t+pipelineMonthVal(j,y,m),0);
-      h+=`<div class="bd-stat mon"><div class="l">${MONTHS[m].slice(0,3)} ${y} · invoiced</div><div class="v">${_fmtK(tot)}</div><div class="s">${iv.length} invoice${iv.length!==1?'s':''} · WorkflowMax${open>0.5?` · ${_fmtK(open)} still to invoice`:''}</div></div>`;
+      h+=`<div class="bd-stat mon bd-click" onclick="bdBreak('past','${ym}')" title="Click for the invoices and what's still to invoice"><div class="l">${MONTHS[m].slice(0,3)} ${y} · invoiced</div><div class="v">${_fmtK(tot)}</div><div class="s">${iv.length} invoice${iv.length!==1?'s':''} · WorkflowMax${open>0.5?` · ${_fmtK(open)} still to invoice`:''}</div></div>`;
       return;
     }
     const v=active.reduce((a,j)=>a+pipelineMonthVal(j,y,m),0);
     const n=active.filter(j=>pipelineMonthVal(j,y,m)>0).length;
-    h+=`<div class="bd-stat mon ${cur?'cur':''}"><div class="l">${MONTHS[m].slice(0,3)} ${y}${cur?' · this month':''}</div><div class="v">${_fmtK(v)}</div><div class="s">${n} job${n!==1?'s':''} · working days pro rata</div></div>`;
+    h+=`<div class="bd-stat mon bd-click ${cur?'cur':''}" onclick="bdBreak('mon','${ym}')" title="Click for the job list"><div class="l">${MONTHS[m].slice(0,3)} ${y}${cur?' · this month':''}</div><div class="v">${_fmtK(v)}</div><div class="s">${n} job${n!==1?'s':''} · working days pro rata</div></div>`;
   });
   const toInv=S.jobs.filter(j=>j.branch===br&&!j._del&&closeoutOf(j)==='finished');
-  h+=`<div class="bd-stat inv"><div class="l">Finished · to invoice</div><div class="v">${_fmtK(toInv.reduce((a,j)=>a+(Number(j.val)||0),0))}</div><div class="s">${toInv.length} job${toInv.length!==1?'s':''} · not in pipeline</div></div>`;
+  _BD.toInv=toInv;
+  h+=`<div class="bd-stat inv bd-click" onclick="bdBreak('toinv')" title="Click for the job list"><div class="l">Finished · to invoice</div><div class="v">${_fmtK(toInv.reduce((a,j)=>a+(Number(j.val)||0),0))}</div><div class="s">${toInv.length} job${toInv.length!==1?'s':''} · not in pipeline</div></div>`;
   // invoiced THIS month only (rolls over each month) — by the date the job was marked $ Invoiced (closedAt), else its finish date.
   // Old undated jobs closed off in bulk are left out so they don't land in the month they were tidied up.
   const _mk=dsOf(now).slice(0,7);
@@ -6061,7 +6129,8 @@ function renderBoardStats(start,end){
     .concat(S.jobs.filter(j=>j.branch===br&&!j._del&&!(claimedTotal(j)>0)&&j.start&&j.finish&&String(j.start).slice(0,7)<=_mk&&String(j.finish).slice(0,7)>=_mk&&closeoutOf(j)!=='hold'&&(closeoutOf(j)==='finished'||closeoutOf(j)==='invoiced'||j.finish<_today))
     .map(j=>({j,v:(Number(j.val)||0)*_mShare(j)})).filter(o=>o.v>0));
   const _cTot=compM.reduce((a,o)=>a+o.v,0);
-h+=`<div class="bd-stat invd" title="Completed work this month: jobs closed off or past their finish date. Jobs running across months count only this month\'s share of working days; jobs with progress claims count what was claimed this month. Resets on the 1st."><div class="l">Completed · ${MONTHS[now.getMonth()].slice(0,3)} ${now.getFullYear()}</div><div class="v">${_fmtK(_cTot)}</div><div class="s">${compM.length} job${compM.length!==1?'s':''} · resets each month</div></div>`;
+  _BD.comp=compM; _BD.compMk=_mk;
+h+=`<div class="bd-stat invd bd-click" onclick="bdBreak('comp')" title="Click for the job list. Completed work this month: jobs closed off or past their finish date. Jobs running across months count only this month\'s share of working days; jobs with progress claims count what was claimed this month. Resets on the 1st."><div class="l">Completed · ${MONTHS[now.getMonth()].slice(0,3)} ${now.getFullYear()}</div><div class="v">${_fmtK(_cTot)}</div><div class="s">${compM.length} job${compM.length!==1?'s':''} · resets each month</div></div>`;
   // Away this week (Mon–Sun containing today): jobs flagged away + crew on them
   { const wm=wkMonday(today), wd=[...Array(7)].map((_,i)=>{const d=new Date(wm+'T12:00:00'); d.setDate(d.getDate()+i); return dsOf(d);});
     const awJ=S.jobs.filter(j=>j.branch===br&&!j._del&&isAway(j)&&wd.some(d=>jobActiveOnDay(j,d)));
@@ -6970,7 +7039,7 @@ function openSecondment(key, ds, editId){
       <span style="flex:1"></span>
       <button class="btn btn-ghost" onclick="document.getElementById('sec-overlay').classList.remove('open')">Cancel</button>
     </div>`;
-  document.getElementById('sec-overlay').classList.add('open');
+  document.getElementById('sec-body').classList.remove('bd-brk'); document.getElementById('sec-overlay').classList.add('open');
   secHomeNote();
 }
 function secHomeNote(){
@@ -7036,7 +7105,7 @@ function openLabourHire(editId){
       <button class="btn btn-ghost" onclick="document.getElementById('sec-overlay').classList.remove('open')">Cancel</button>
     </div>
     ${!ed&&cur.length?`<div class="day-section-label" style="margin-top:14px">Current / upcoming labour hire — ${br}</div>`+cur.map(x=>`<div class="lv-row" style="cursor:pointer" onclick="openLabourHire('${x.id}')"><label style="width:auto;flex:1">${_esc(x.name)}${x.agency?' <small style="color:#A8AAAD">· '+_esc(x.agency)+'</small>':''}</label><span style="font-size:11px;color:#A8AAAD">${_fmtD(x.start)} – ${_fmtD(x.end)} ✎</span></div>`).join(''):''}`;
-  document.getElementById('sec-overlay').classList.add('open');
+  document.getElementById('sec-body').classList.remove('bd-brk'); document.getElementById('sec-overlay').classList.add('open');
   setTimeout(()=>{ const n=document.getElementById('lh-name'); if(n&&!ed) n.focus(); },50);
 }
 function saveLabourHire(){
@@ -7140,7 +7209,7 @@ function openHeldDays(jobId){
       <button class="btn btn-ghost btn-sm" style="color:#F87171" onclick="dropHeld('${j.id}',${i})">Drop day</button></div>`).join('')}
     <div id="hd-note" class="dup-note" style="display:none"></div>
     <div class="dup-btns"><span style="flex:1"></span><button class="btn btn-ghost" onclick="document.getElementById('sec-overlay').classList.remove('open')">Close</button></div>`;
-  document.getElementById('sec-overlay').classList.add('open');
+  document.getElementById('sec-body').classList.remove('bd-brk'); document.getElementById('sec-overlay').classList.add('open');
 }
 function rescheduleHeld(jobId,i){
   const j=S.jobs.find(x=>x.id===jobId); if(!j) return;
