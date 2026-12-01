@@ -1284,3 +1284,11 @@ function wfmQuoteCheck() {
     } catch (e) { Logger.log('list includes=' + inc + ' → ' + e.message); }
   }
 }
+
+/** Read-only: lists the schedule jobs the next import would mark $ Invoiced (Completed / Open Wages in WorkflowMax). */
+function wfmCloseList() {
+  const r = wfmRun_(true);
+  Logger.log('Would mark $ Invoiced (' + (r.closed || []).length + '): ' + (r.closed || []).join(', '));
+  Logger.log('Would add (' + (r.added || []).length + '): ' + (r.added || []).join(', '));
+  Logger.log('Stopped: ' + JSON.stringify(r.stopped || null));
+}
