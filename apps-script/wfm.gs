@@ -653,6 +653,7 @@ function wfmAudit() {
 }
 
 
+let _wfmSinceDays = 0;   // set by the full checks below: look back this many days instead of since the last run
 function wfmRun_(dryRun) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return { skipped: 'busy' };
@@ -661,7 +662,7 @@ function wfmRun_(dryRun) {
     const paused = pr.getProperty('WFM_PAUSED');
     if (paused && !dryRun) { console.log('Import paused: ' + paused); return { paused: paused }; }
     const last = pr.getProperty('WFM_LAST_RUN');
-    const since = last ? new Date(Number(last) - WFM.LOOKBACK_DAYS * 86400000) : new Date(Date.now() - 30 * 86400000);
+    const since = _wfmSinceDays ? new Date(Date.now() - _wfmSinceDays * 86400000) : last ? new Date(Number(last) - WFM.LOOKBACK_DAYS * 86400000) : new Date(Date.now() - 30 * 86400000);
     const sinceStr = Utilities.formatDate(since, WFM.TZ, 'yyyy-MM-dd');
     const statuses = wfmStatusMap_();
     const claimsMap = wfmClaimsMap_();
@@ -1326,6 +1327,7 @@ function wfmQuoteCheck() {
 
 /** Read-only: lists the schedule jobs the next import would mark $ Invoiced (Completed / Open Wages in WorkflowMax). */
 function wfmCloseList() {
+  _wfmSinceDays = 200;   // full look-back (dry run — writes nothing)
   const r = wfmRun_(true);
   Logger.log('Would mark $ Invoiced (' + (r.closed || []).length + '): ' + (r.closed || []).join(', '));
   Logger.log('Would add (' + (r.added || []).length + '): ' + (r.added || []).join(', '));
@@ -1347,3 +1349,6 @@ function wfmJobCheck(nos) {
     Logger.log(n + ' | ' + (j ? (statuses[j.jobStatusUUID] || '?') + ' | ' + (j.name || '') + ' | start ' + wfmDate_(j.startDate) + ' due ' + wfmDate_(j.dueDate) + ' | value $' + wfmJobValue_(j).value : 'not found in WorkflowMax (last 200 days)') +
       ' | invoices: ' + ((inv[n] || []).join('; ') || 'none') + ' | final: ' + (((F.finals[(j && j.uuid) || F.byNo[n]] || []).map(x => x.no).join(', ')) || 'no')); });
 }
+
+/** Writes the full 200-day check (same rules as the 5-minute import, incl. the safety limits). Run wfmCloseList first. */
+function wfmFullRun() { _wfmSinceDays = 200; const r = wfmRun_(false); Logger.log(JSON.stringify({ closed: r.closed, added: r.added, stopped: r.stopped || null, paused: r.paused || null })); }
