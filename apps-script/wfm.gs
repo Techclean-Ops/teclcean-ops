@@ -5,6 +5,8 @@
  *       so a run can't time out — the rest fill in on the next runs (cached 6 h).
  *       Job lists sort by 'updated' (WorkflowMax rejects sort=number).
  *       Category (→ branch) read from jobCategoryUUID via WorkflowMax's job category list.
+ *       Job value = the job's own accepted master quote (job lists now include quotes) — before this every job
+ *       showed the same old quote ($3,665). No Category → Branch custom field on the accepted quote.
  *   v7: every approved/paid invoice of the last 4 months is listed in the WFM_Invoices sheet (one row per job),
  *       which the schedule's Admin → Work vs invoicing report reads. Read-only, as always.
  *       Open WorkflowMax jobs are listed in WFM_Jobs every 6 h, so the report can show jobs in WorkflowMax that
@@ -286,19 +288,18 @@ function wfmJobValue_(j) {
   const exTax = q => { for (const k of ['amountExcludingTax', 'amountExTax', 'amountExcludingGST', 'totalExcludingTax', 'subTotal', 'subtotal', 'amount', 'total']) { const n = num(q[k]); if (n > 0) return n; } return 0; };
   // 1) quote details on the job itself, if the API includes them
   const own = j.quotes || j.quote || (j.currentQuote ? [j.currentQuote] : null);
-  const cache = CacheService.getScriptCache(), key = 'wfm_qv_' + j.uuid;
+  const cache = CacheService.getScriptCache(), key = 'wfm_qv2_' + j.uuid;   // v2: old cache held a wrong (same-for-every-job) value
   let quotes = Array.isArray(own) ? own : own ? [own] : null;
   if (!quotes) {
     const hit = cache.get(key); if (hit) { try { return JSON.parse(hit); } catch (e) {} }
     if (_wfmDeadline && Date.now() > _wfmDeadline) return { value: 0, source: 'not looked up yet', quote: '', later: true };
     quotes = [];
-    for (const q of ['quotes?jobUUID=' + j.uuid, 'jobs/' + j.uuid + '/quotes']) {
-      try { const l = wfmList_(wfmGet_(q)); if (l.length) { quotes = l; break; } } catch (e) { /* try the next form */ }
-    }
+    try { const r = wfmGet_('jobs/' + j.uuid + '?includes=quotes'); quotes = ((r && (r.data || r)) || {}).quotes || []; } catch (e) { /* no quotes */ }
   }
   const st = q => String((q.status && (q.status.name || q.status)) || q.quoteStatus || q.state || '').toLowerCase();
-  const acc = quotes.filter(q => (!q.jobUUID || q.jobUUID === j.uuid) && /accept/.test(st(q)));
-  const cur = acc.find(q => q.isCurrent || q.current) || acc.sort((a, b) => String(b.date || b.createdDate || '').localeCompare(String(a.date || a.createdDate || '')))[0];
+  const jobOf = q => (q.job && q.job.uuid) || q.jobUUID || '';
+  const acc = quotes.filter(q => (!jobOf(q) || jobOf(q) === j.uuid) && /accept/.test(st(q)));
+  const cur = acc.find(q => q.masterQuote || q.isCurrent || q.current) || acc.sort((a, b) => String(b.date || b.createdDate || '').localeCompare(String(a.date || a.createdDate || '')))[0];
   let out;
   if (cur && exTax(cur) > 0) out = { value: Math.round(exTax(cur) * 100) / 100, source: 'accepted quote', quote: cur.quoteNumber || cur.number || '' };
   else { const fb = [j[WFM.VALUE_FIELD], j.budget, j.estimatedBillings].map(num).find(n => n > 0) || 0; out = { value: fb, source: fb ? 'Budget / Estimated Billings' : 'none' }; }
@@ -404,7 +405,13 @@ function wfmBranch_(job) {
     if (cat.indexOf('canterbury') >= 0) return 'Christchurch';
   }
   const v = wfmCF_(job, WFM.CF_BRANCH);
-  return WFM.BRANCHES.find(b => b.toLowerCase() === String(v).toLowerCase()) || '';
+  let b = WFM.BRANCHES.find(x => x.toLowerCase() === String(v).toLowerCase()) || '';
+  if (!b && Array.isArray(job.quotes)) {               // no Category: use the Branch field on the job's accepted / master quote
+    const qs = job.quotes.slice().sort((a, c) => (c.masterQuote ? 1 : 0) - (a.masterQuote ? 1 : 0) || (/accept/i.test(c.state || '') ? 1 : 0) - (/accept/i.test(a.state || '') ? 1 : 0));
+    for (const q of qs) { const f = (q.customFields || []).find(x => String(x.name).toLowerCase() === 'branch'); const n = f && String(f.value || '').toLowerCase();
+      const hit = n && (WFM.BRANCHES.find(x => n.indexOf(x.toLowerCase()) >= 0) || (/canterbury|nelson/.test(n) ? 'Christchurch' : '')); if (hit) { b = hit; break; } }
+  }
+  return b;
 }
 /** Class: "Class B - …" at the start of the description, then Friable / Non-Friable ticks, then a Class custom field. */
 function wfmJobClass_(job) {
@@ -459,7 +466,7 @@ function wfmImport() {
 function wfmJobsList() {
   const statuses = wfmStatusMap_(), out = [], now = new Date();
   for (let page = 1; page <= 50; page++) {
-    const l = wfmList_(wfmGet_('jobs?status=standard&includes=custom-fields&sort=updated&order=asc&pageSize=100&page=' + page));
+    const l = wfmList_(wfmGet_('jobs?status=standard&includes=quotes,custom-fields&sort=updated&order=asc&pageSize=100&page=' + page));
     l.forEach(j => {
       const no = String(j.jobNumber || '').trim(); if (!no) return;
       const st = statuses[j.jobStatusUUID] || '';
@@ -494,9 +501,9 @@ function wfmAudit() {
   const statuses = wfmStatusMap_();
   const pull = q => { const out = []; for (let page = 1; page <= 50; page++) { const l = wfmList_(wfmGet_(q + '&pageSize=100&page=' + page)); out.push.apply(out, l); if (l.length < 100) break; } return out; };
   const claimsMap = wfmClaimsMap_();
-  const open = pull('jobs?status=standard&includes=custom-fields&sort=updated&order=asc');
+  const open = pull('jobs?status=standard&includes=quotes,custom-fields&sort=updated&order=asc');
   const since = Utilities.formatDate(new Date(Date.now() - 60 * 86400000), WFM.TZ, 'yyyy-MM-dd');
-  const done = pull('jobs?status=completed&updatedSince=' + since + '&includes=custom-fields&sort=updated&order=asc');
+  const done = pull('jobs?status=completed&updatedSince=' + since + '&includes=quotes,custom-fields&sort=updated&order=asc');
   const seen = {}; const jobs = open.concat(done).filter(j => { if (seen[j.uuid]) return false; seen[j.uuid] = 1; return true; });
 
   const ss = SpreadsheetApp.openById(SHEET_ID);
@@ -617,7 +624,7 @@ function wfmRun_(dryRun) {
     const jobs = [];
     for (let page = 1; page <= 20; page++) {
       const r = wfmGet_('jobs?status=standard,completed&updatedSince=' + sinceStr +
-                        '&includes=custom-fields&sort=updated&order=asc&pageSize=100&page=' + page);
+                        '&includes=quotes,custom-fields&sort=updated&order=asc&pageSize=100&page=' + page);
       const list = wfmList_(r);
       jobs.push.apply(jobs, list);
       if (list.length < 100) break;
@@ -1070,7 +1077,7 @@ function wfmJobBranchMap_() {
     calls++;
     let b = '';
     try {
-      const r = wfmGetOnce_('jobs/' + uuid + '?includes=custom-fields');
+      const r = wfmGetOnce_('jobs/' + uuid + '?includes=quotes,custom-fields');
       if (r === null) { stop = true; wfmLog_('Branch lookups paused for this run (WorkflowMax rate limit) — the rest fill in on the next runs.'); return ''; }
       b = wfmBranch_(r.data || r);
     } catch (e) { wfmLog_('Branch lookup ' + uuid + ': ' + e.message); return ''; }
@@ -1218,7 +1225,7 @@ function wfmRemoveTrigger() {
 /** Lists WorkflowMax job statuses, custom-field names and one recent job's fields — run once to check the names in WFM settings above. */
 function wfmShowSettings() {
   try {
-    const j = wfmList_(wfmGet_('jobs?includes=custom-fields&sort=updated&order=desc&pageSize=1'))[0];
+    const j = wfmList_(wfmGet_('jobs?includes=quotes,custom-fields&sort=updated&order=desc&pageSize=1'))[0];
     if (j) Logger.log('Sample job ' + j.jobNumber + ': fields ' + JSON.stringify(Object.keys(j)) + ' · category "' + wfmCategory_(j) + '" → branch "' + wfmBranch_(j) + '" · class "' + wfmJobClass_(j) + '" · custom ' + JSON.stringify((j.customFields || []).map(f => f.name + '=' + JSON.stringify(f.value))));
   } catch (e) { Logger.log('Sample job: ' + e.message); }
   Logger.log('Statuses: ' + JSON.stringify(wfmList_(wfmGet_('job-status')).map(s => s.name)));
