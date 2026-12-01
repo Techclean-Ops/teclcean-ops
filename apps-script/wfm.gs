@@ -8,6 +8,7 @@
  *       Category (→ branch) read from jobCategoryUUID via WorkflowMax's job category list.
  *       Job value = the job's own accepted master quote (job lists now include quotes) — before this every job
  *       showed the same old quote ($3,665). No Category → Branch custom field on the accepted quote.
+ *       Every night (2am) a full 200-day check runs as well, so nothing the 5-minute runs missed stays open.
  *       Status names compared without punctuation (WorkflowMax's is 'Open Wages.'). Final Invoice closes the schedule job.
  *       Never ADDs a job whose finish date has passed; internal jobs (No job opened, Uncharged time, Waste drop-off) skipped;
  *       no Category / Branch → branch from the site address (postcode, town / suburb); new job with no class → class left blank,
@@ -1288,7 +1289,14 @@ function wfmFillRun_(dryRun) {
 }
 
 /** Daily job (2am): monthly actuals, then crew fill-in. */
-function wfmDaily() { try { wfmMonthly(); } catch (e) {} try { wfmFillCrew(); } catch (e) {} }
+function wfmDaily() {
+  // full 200-day check against WorkflowMax every night: status changes (Completed / Open Wages / On hold / Cancelled) and
+  // Final Invoices on any schedule job, even ones the 5-minute run didn't see change — same rules and safety limits
+  try { CacheService.getScriptCache().remove('wfm_claims'); _wfmSinceDays = 200; const r = wfmRun_(false); _wfmSinceDays = 0;
+        wfmLog_('Daily full check: ' + (r.closed || []).length + ' closed, ' + (r.added || []).length + ' added' + (r.stopped ? ' — STOPPED: ' + r.stopped.join('; ') : '')); }
+  catch (e) { _wfmSinceDays = 0; wfmLog_('Daily full check: ' + e.message); }
+  try { wfmMonthly(); } catch (e) {} try { wfmFillCrew(); } catch (e) {}
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Trigger management
