@@ -4,6 +4,7 @@
  *       branch lookups for invoice jobs stop for the run as soon as WorkflowMax rate-limits, and are capped per run,
  *       so a run can't time out — the rest fill in on the next runs (cached 6 h).
  *       Job lists sort by 'updated' (WorkflowMax rejects sort=number).
+ *       Invoice branches: bulk job list (last 5 months) instead of one lookup per job.
  *       Category (→ branch) read from jobCategoryUUID via WorkflowMax's job category list.
  *       Job value = the job's own accepted master quote (job lists now include quotes) — before this every job
  *       showed the same old quote ($3,665). No Category → Branch custom field on the accepted quote.
@@ -1109,6 +1110,15 @@ function wfmJobBranchMap_(maxCalls) {
     WFM.BRANCHES.forEach(b => Object.keys(book[b].byWfm).forEach(u => { known[u] = b; }));
   } catch (e) {}
   const cache = CacheService.getScriptCache();
+  // bulk: every job updated in the last 5 months (open + completed), 100 per call — far fewer calls than one per job
+  try {
+    const since = Utilities.formatDate(new Date(Date.now() - 155 * 86400000), WFM.TZ, 'yyyy-MM-dd');
+    for (let page = 1; page <= 40; page++) {
+      const l = wfmList_(wfmGet_('jobs?status=standard,completed&updatedSince=' + since + '&includes=quotes,custom-fields&sort=updated&order=asc&pageSize=100&page=' + page));
+      l.forEach(j => { if (j.uuid && known[j.uuid] === undefined) { const b = wfmBranch_(j); if (b) known[j.uuid] = b; } });
+      if (l.length < 100) break;
+    }
+  } catch (e) { wfmLog_('Branch list: ' + e.message); }
   let calls = 0, stop = false;                                       // cap lookups per run; stop for the run once rate-limited
   return function (uuid) {
     if (known[uuid] !== undefined) return known[uuid];
