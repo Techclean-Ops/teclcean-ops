@@ -4,6 +4,7 @@
  *       branch lookups for invoice jobs stop for the run as soon as WorkflowMax rate-limits, and are capped per run,
  *       so a run can't time out — the rest fill in on the next runs (cached 6 h).
  *       Job lists sort by 'updated' (WorkflowMax rejects sort=number).
+ *       Category (→ branch) read from jobCategoryUUID via WorkflowMax's job category list.
  *   v7: every approved/paid invoice of the last 4 months is listed in the WFM_Invoices sheet (one row per job),
  *       which the schedule's Admin → Work vs invoicing report reads. Read-only, as always.
  *       Open WorkflowMax jobs are listed in WFM_Jobs every 6 h, so the report can show jobs in WorkflowMax that
@@ -360,16 +361,36 @@ function wfmSetClaims_(w, claims) {
   if (claims && Object.keys(claims).length) w.claims = claims; else delete w.claims;
   return true;
 }
+let _wfmCatMap = null;
+/** WorkflowMax job categories, uuid → name (one list call, cached 6 h). */
+function wfmCategoryMap_() {
+  if (_wfmCatMap) return _wfmCatMap;
+  const cache = CacheService.getScriptCache(), hit = cache.get('wfm_catmap');
+  if (hit) { try { return (_wfmCatMap = JSON.parse(hit)); } catch (e) {} }
+  const m = {};
+  for (const q of ['job-categories', 'categories', 'job-category']) {
+    try { const l = wfmList_(wfmGet_(q)); if (l.length) { l.forEach(c => { if (c && c.uuid) m[c.uuid] = String(c.name || '').trim(); }); break; } }
+    catch (e) { /* try the next name */ }
+  }
+  if (Object.keys(m).length) cache.put('wfm_catmap', JSON.stringify(m), 21600);
+  else wfmLog_('Job categories: no category list from WorkflowMax');
+  return (_wfmCatMap = m);
+}
 function wfmCategory_(job) {
-  const c = job.category;
+  const c = job.category || job.jobCategory;
   if (c && typeof c === 'object') return String(c.name || '').trim();
   if (c) return String(c).trim();
-  if (job.categoryName) return String(job.categoryName).trim();
-  if (job.categoryUUID) {
-    const cache = CacheService.getScriptCache(), key = 'wfm_cat_' + job.categoryUUID, hit = cache.get(key);
+  if (job.categoryName || job.jobCategoryName) return String(job.categoryName || job.jobCategoryName).trim();
+  const id = job.jobCategoryUUID || job.categoryUUID;     // WorkflowMax sends jobCategoryUUID
+  if (id) {
+    const m = wfmCategoryMap_(); if (m[id] !== undefined) return m[id];
+    const cache = CacheService.getScriptCache(), key = 'wfm_cat_' + id, hit = cache.get(key);
     if (hit !== null) return hit;
     let name = '';
-    try { const r = wfmGet_('categories/' + job.categoryUUID); name = String((r.data || r).name || ''); } catch (e) { wfmLog_('Category lookup: ' + e.message); }
+    for (const q of ['job-categories/', 'categories/']) {
+      try { const r = wfmGet_(q + id); name = String((r.data || r).name || ''); if (name) break; } catch (e) { /* try the next name */ }
+    }
+    if (!name) wfmLog_('Category lookup failed for ' + id);
     cache.put(key, name, 21600); return name;
   }
   return '';
@@ -1202,4 +1223,5 @@ function wfmShowSettings() {
   } catch (e) { Logger.log('Sample job: ' + e.message); }
   Logger.log('Statuses: ' + JSON.stringify(wfmList_(wfmGet_('job-status')).map(s => s.name)));
   try { Logger.log('Custom fields: ' + JSON.stringify(wfmList_(wfmGet_('custom-fields')).map(f => f.name))); } catch (e) { Logger.log(e.message); }
+  Logger.log('Job categories: ' + JSON.stringify(Object.values(wfmCategoryMap_())));
 }
