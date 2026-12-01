@@ -1225,3 +1225,21 @@ function wfmShowSettings() {
   try { Logger.log('Custom fields: ' + JSON.stringify(wfmList_(wfmGet_('custom-fields')).map(f => f.name))); } catch (e) { Logger.log(e.message); }
   Logger.log('Job categories: ' + JSON.stringify(Object.values(wfmCategoryMap_())));
 }
+
+/** Read-only: shows what WorkflowMax sends for quotes, so job values can be matched to the right job. */
+function wfmQuoteCheck() {
+  const show = (label, path) => {
+    try { const r = wfmGet_(path), l = wfmList_(r);
+      Logger.log(label + ' → ' + l.length + ' item(s); top-level keys ' + JSON.stringify(Object.keys(r || {})) +
+        (l[0] ? '; first item keys ' + JSON.stringify(Object.keys(l[0])) + '; first item ' + JSON.stringify(l[0]).slice(0, 900) : ''));
+    } catch (e) { Logger.log(label + ' → ' + e.message); }
+  };
+  const j = wfmList_(wfmGet_('jobs?status=standard&sort=updated&order=desc&pageSize=1'))[0];
+  Logger.log('Sample job ' + (j && j.jobNumber) + ' uuid ' + (j && j.uuid));
+  show('quotes?pageSize=2', 'quotes?pageSize=2');
+  if (j) {
+    show('jobs/{uuid}/quotes', 'jobs/' + j.uuid + '/quotes');
+    show('quotes?jobUUID=', 'quotes?jobUUID=' + j.uuid + '&pageSize=2');
+    show('jobs/{uuid}?includes=quotes', 'jobs/' + j.uuid + '?includes=quotes');
+  }
+}
