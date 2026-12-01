@@ -1,5 +1,8 @@
 /**
- * TechClean — WorkflowMax → Schedule import  (v7, 25 Nov 2026 — invoice list for Admin → Work vs invoicing)
+ * TechClean — WorkflowMax → Schedule import  (v8, 1 Dec 2026 — first live connection fixes)
+ *   v8: invoices are read with status=approved only (WorkflowMax has no 'paid' status filter — paid invoices are approved ones);
+ *       branch lookups for invoice jobs stop for the run as soon as WorkflowMax rate-limits, and are capped per run,
+ *       so a run can't time out — the rest fill in on the next runs (cached 6 h).
  *   v7: every approved/paid invoice of the last 4 months is listed in the WFM_Invoices sheet (one row per job),
  *       which the schedule's Admin → Work vs invoicing report reads. Read-only, as always.
  *       Open WorkflowMax jobs are listed in WFM_Jobs every 6 h, so the report can show jobs in WorkflowMax that
@@ -216,6 +219,21 @@ function wfmGet_(path) {
   }
   throw new Error('GET ' + path + ' rate-limited');
 }
+/** One GET with no waiting: returns null if WorkflowMax rate-limits (429) instead of sleeping and retrying. */
+function wfmGetOnce_(path) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = UrlFetchApp.fetch(WFM.API + path, {
+      muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + wfmToken_(), 'account-id': wfmAccountId_(), Accept: 'application/json' }
+    });
+    const code = res.getResponseCode();
+    if (code === 429) return null;
+    if (code === 401 && attempt === 0) { wfmProps_().setProperty('WFM_TOKEN_EXPIRES', '0'); continue; }
+    if (code !== 200) throw new Error('GET ' + path + ' → ' + code + ' ' + res.getContentText().slice(0, 200));
+    return JSON.parse(res.getContentText());
+  }
+  return null;
+}
 const wfmList_ = r => (r && (r.data || r.items || r.results)) || (Array.isArray(r) ? r : []);
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -306,7 +324,7 @@ function wfmClaimsMap_() {
       String((iv.client && (iv.client.name || iv.client)) || iv.clientName || ''), Math.round(amt / jobs.length * 100) / 100,
       st.indexOf('paid') >= 0 ? 'Paid' : 'Approved', String(iv.type || iv.billingType || '')]));
   };
-  ['approved', 'paid'].forEach(stat => {
+  ['approved'].forEach(stat => {                                     // WorkflowMax rejects status=paid; paid invoices are approved
     for (let page = 1; page <= 50; page++) {
       let list; try { list = wfmList_(wfmGet_('invoices?status=' + stat + '&includes=jobs&createdFrom=' + cf + '&pagesize=1000&page=' + page)); }
       catch (e) { wfmLog_('Claims (' + stat + ' invoices): ' + e.message); break; }
@@ -1016,15 +1034,19 @@ function wfmJobBranchMap_() {
     WFM.BRANCHES.forEach(b => Object.keys(book[b].byWfm).forEach(u => { known[u] = b; }));
   } catch (e) {}
   const cache = CacheService.getScriptCache();
+  let calls = 0, stop = false;                                       // cap lookups per run; stop for the run once rate-limited
   return function (uuid) {
     if (known[uuid] !== undefined) return known[uuid];
     const hit = cache.get('wfm_jb_' + uuid);
     if (hit !== null) return (known[uuid] = hit);
+    if (stop || calls >= 40) return '';                              // not cached — picked up on a later run
+    calls++;
     let b = '';
     try {
-      const r = wfmGet_('jobs/' + uuid + '?includes=custom-fields');
+      const r = wfmGetOnce_('jobs/' + uuid + '?includes=custom-fields');
+      if (r === null) { stop = true; wfmLog_('Branch lookups paused for this run (WorkflowMax rate limit) — the rest fill in on the next runs.'); return ''; }
       b = wfmBranch_(r.data || r);
-    } catch (e) { wfmLog_('Branch lookup ' + uuid + ': ' + e.message); }
+    } catch (e) { wfmLog_('Branch lookup ' + uuid + ': ' + e.message); return ''; }
     cache.put('wfm_jb_' + uuid, b, 21600);
     return (known[uuid] = b);
   };
