@@ -340,15 +340,15 @@ function wfmClaimsMap_() {
     }
   });
   try { cache.put('wfm_claims', JSON.stringify(map), 1800); } catch (e) { /* too big to cache — fine */ }
-  try { wfmWriteInvoices_(rows); } catch (e) { wfmLog_('Invoice list: ' + e.message); }
+  try { wfmWriteInvoices_(rows, _wfmInvMax || 40); } catch (e) { wfmLog_('Invoice list: ' + e.message); }
   return map;
 }
 /** Writes the WFM_Invoices sheet: Invoice | Date | Job UUID | Job no | Job name | Client | Ex GST | Status | Type | Branch | Updated.
  *  Branch comes from the schedule (linked jobs) or the WorkflowMax job's Category. Rows sorted newest first. */
 const WFM_INVOICE_HEADERS = ['Invoice', 'Date', 'Job UUID', 'Job no', 'Job name', 'Client', 'Ex GST', 'Status', 'Type', 'Branch', 'Updated'];
-function wfmWriteInvoices_(rows) {
+function wfmWriteInvoices_(rows, maxCalls) {
   if (!rows || !rows.length) return;
-  const branchOf = wfmJobBranchMap_(), now = new Date();
+  const branchOf = wfmJobBranchMap_(maxCalls), now = new Date();
   const out = rows.map(r => r.concat([branchOf(r[2]) || 'Unassigned', now])).sort((a, b) => String(b[1]).localeCompare(String(a[1])) || String(b[0]).localeCompare(String(a[0])));
   const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(WFM.INVOICE_SHEET) || SpreadsheetApp.openById(SHEET_ID).insertSheet(WFM.INVOICE_SHEET);
   sh.clearContents();
@@ -357,7 +357,8 @@ function wfmWriteInvoices_(rows) {
   sh.getRange(2, 1, out.length, WFM_INVOICE_HEADERS.length).setValues(out);
 }
 /** Run by hand to (re)build the invoice list now. */
-function wfmInvoicesNow() { CacheService.getScriptCache().remove('wfm_claims'); const m = wfmClaimsMap_(); Logger.log('Jobs with invoices: ' + Object.keys(m).length); }
+function wfmInvoicesNow() { CacheService.getScriptCache().remove('wfm_claims'); _wfmInvMax = 400; const m = wfmClaimsMap_(); Logger.log('Jobs with invoices: ' + Object.keys(m).length); }
+let _wfmInvMax = 0;   // run by hand: look up every invoice job's branch (until WorkflowMax rate-limits)
 /** Copies a job's claims onto its schedule record (ck.wfm.claims). Returns true if they changed. */
 function wfmSetClaims_(w, claims) {
   const a = JSON.stringify(w.claims || {}), b = JSON.stringify(claims || {});
@@ -1101,7 +1102,7 @@ function wfmMonthlyRun_(from, to, dryRun) {
 }
 
 /** job UUID → branch. Uses jobs already in the schedule first, then the job's Branch custom field (cached). */
-function wfmJobBranchMap_() {
+function wfmJobBranchMap_(maxCalls) {
   const known = {};
   try {
     const book = wfmReadBook_(SpreadsheetApp.openById(SHEET_ID));
@@ -1111,9 +1112,9 @@ function wfmJobBranchMap_() {
   let calls = 0, stop = false;                                       // cap lookups per run; stop for the run once rate-limited
   return function (uuid) {
     if (known[uuid] !== undefined) return known[uuid];
-    const hit = cache.get('wfm_jb_' + uuid);
+    const hit = cache.get('wfm_jb2_' + uuid);
     if (hit !== null) return (known[uuid] = hit);
-    if (stop || calls >= 40) return '';                              // not cached — picked up on a later run
+    if (stop || calls >= (maxCalls || 40)) return '';                              // not cached — picked up on a later run
     calls++;
     let b = '';
     try {
@@ -1121,7 +1122,7 @@ function wfmJobBranchMap_() {
       if (r === null) { stop = true; wfmLog_('Branch lookups paused for this run (WorkflowMax rate limit) — the rest fill in on the next runs.'); return ''; }
       b = wfmBranch_(r.data || r);
     } catch (e) { wfmLog_('Branch lookup ' + uuid + ': ' + e.message); return ''; }
-    cache.put('wfm_jb_' + uuid, b, 21600);
+    if (b) cache.put('wfm_jb2_' + uuid, b, 21600);
     return (known[uuid] = b);
   };
 }
