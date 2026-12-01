@@ -3,6 +3,7 @@
  *   v8: invoices are read with status=approved only (WorkflowMax has no 'paid' status filter — paid invoices are approved ones);
  *       branch lookups for invoice jobs stop for the run as soon as WorkflowMax rate-limits, and are capped per run,
  *       so a run can't time out — the rest fill in on the next runs (cached 6 h).
+ *       Job lists sort by 'updated' (WorkflowMax rejects sort=number).
  *   v7: every approved/paid invoice of the last 4 months is listed in the WFM_Invoices sheet (one row per job),
  *       which the schedule's Admin → Work vs invoicing report reads. Read-only, as always.
  *       Open WorkflowMax jobs are listed in WFM_Jobs every 6 h, so the report can show jobs in WorkflowMax that
@@ -435,7 +436,7 @@ function wfmImport() {
 function wfmJobsList() {
   const statuses = wfmStatusMap_(), out = [], now = new Date();
   for (let page = 1; page <= 50; page++) {
-    const l = wfmList_(wfmGet_('jobs?status=standard&includes=custom-fields&sort=number&order=asc&pageSize=100&page=' + page));
+    const l = wfmList_(wfmGet_('jobs?status=standard&includes=custom-fields&sort=updated&order=asc&pageSize=100&page=' + page));
     l.forEach(j => {
       const no = String(j.jobNumber || '').trim(); if (!no) return;
       const st = statuses[j.jobStatusUUID] || '';
@@ -469,9 +470,9 @@ function wfmAudit() {
   const statuses = wfmStatusMap_();
   const pull = q => { const out = []; for (let page = 1; page <= 50; page++) { const l = wfmList_(wfmGet_(q + '&pageSize=100&page=' + page)); out.push.apply(out, l); if (l.length < 100) break; } return out; };
   const claimsMap = wfmClaimsMap_();
-  const open = pull('jobs?status=standard&includes=custom-fields&sort=number&order=asc');
+  const open = pull('jobs?status=standard&includes=custom-fields&sort=updated&order=asc');
   const since = Utilities.formatDate(new Date(Date.now() - 60 * 86400000), WFM.TZ, 'yyyy-MM-dd');
-  const done = pull('jobs?status=completed&updatedSince=' + since + '&includes=custom-fields&sort=number&order=asc');
+  const done = pull('jobs?status=completed&updatedSince=' + since + '&includes=custom-fields&sort=updated&order=asc');
   const seen = {}; const jobs = open.concat(done).filter(j => { if (seen[j.uuid]) return false; seen[j.uuid] = 1; return true; });
 
   const ss = SpreadsheetApp.openById(SHEET_ID);
