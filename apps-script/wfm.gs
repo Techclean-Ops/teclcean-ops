@@ -313,9 +313,11 @@ function wfmJobValue_(j) {
 /** Progress claims: every approved or paid invoice (ex GST) per job, by invoice month 'yyyy-MM'.
  *  One pull per run (invoices created in the last 18 months), cached 30 min. Read-only.
  *  Returns { jobUUID: { 'yyyy-MM': amount } }. A multi-job invoice is split evenly across its jobs. */
+let _wfmFinals = null;   // { finals: { jobUUID: [{no, d, amt}] }, byNo: { 'J015679': jobUUID } } — final invoices, from the same invoice pull
 function wfmClaimsMap_() {
-  const cache = CacheService.getScriptCache(), hit = cache.get('wfm_claims');
-  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const cache = CacheService.getScriptCache(), hit = cache.get('wfm_claims'), fh = cache.get('wfm_finals');
+  if (hit && fh) { try { _wfmFinals = JSON.parse(fh); return JSON.parse(hit); } catch (e) {} }
+  const finals = {}, byNo = {};
   const cf = Utilities.formatDate(new Date(Date.now() - 548 * 86400000), WFM.TZ, 'yyyy-MM-dd');
   const map = {}, seen = {}, rows = [];
   const keepFrom = (() => { const n = new Date(); return Utilities.formatDate(new Date(n.getFullYear(), n.getMonth() - (WFM.INVOICE_MONTHS - 1), 1), WFM.TZ, 'yyyy-MM-dd'); })();
@@ -328,6 +330,8 @@ function wfmClaimsMap_() {
     const jobs = (iv.jobs || (iv.job ? [iv.job] : [])).filter(j => j && j.uuid); if (!jobs.length) return;
     const ym = d.slice(0, 7);
     jobs.forEach(j => { const m = map[j.uuid] || (map[j.uuid] = {}); m[ym] = Math.round(((m[ym] || 0) + amt / jobs.length) * 100) / 100; });
+    jobs.forEach(j => { const n = String(j.jobNumber || j.number || '').trim().toUpperCase(); if (n) byNo[n] = j.uuid;
+      if (/final/i.test(String(iv.type || iv.billingType || ''))) (finals[j.uuid] = finals[j.uuid] || []).push({ no: String(iv.invoiceNumber || iv.number || ''), d: d, amt: Math.round(amt / jobs.length * 100) / 100 }); });
     if (d >= keepFrom) jobs.forEach(j => rows.push([
       String(iv.invoiceNumber || iv.number || iv.id || ''), d, j.uuid, String(j.jobNumber || j.number || ''), String(j.name || ''),
       String((iv.client && (iv.client.name || iv.client)) || iv.clientName || ''), Math.round(amt / jobs.length * 100) / 100,
@@ -341,6 +345,8 @@ function wfmClaimsMap_() {
     }
   });
   try { cache.put('wfm_claims', JSON.stringify(map), 1800); } catch (e) { /* too big to cache — fine */ }
+  _wfmFinals = { finals: finals, byNo: byNo };
+  try { cache.put('wfm_finals', JSON.stringify(_wfmFinals), 1800); } catch (e) {}
   try { wfmWriteInvoices_(rows, _wfmInvMax || 40); } catch (e) { wfmLog_('Invoice list: ' + e.message); }
   return map;
 }
@@ -813,6 +819,26 @@ function wfmRun_(dryRun) {
       if (!wfmSetClaims_(w, claimsMap[w.uuid])) return;
       const row = r.slice(); row[17] = JSON.stringify(ck); row[20] = now;
       summary.updated.push(String(r[1] || w.uuid) + ' (claims)');
+      if (!dryRun) book[b].rows[i] = row;
+    }));
+
+    // ── final-invoice sweep: a Final Invoice in WorkflowMax closes the schedule job ($ Invoiced) even if nobody changed
+    //    the WorkflowMax status to Completed. Matched by the linked WorkflowMax job, else by job number; only invoices
+    //    dated on/after the schedule job's start count (so an old job with the same number can't close a new one).
+    const F = _wfmFinals || { finals: {}, byNo: {} };
+    WFM.BRANCHES.forEach(b => (book[b] ? book[b].rows : []).forEach((r, i) => {
+      if (String(r[13]) === 'Y' || String(r[14]) === 'Y') return;
+      let ck; try { ck = JSON.parse(r[17] || '{}'); } catch (e) { return; }
+      if (ck.closeout === 'invoiced') return;
+      const no = String(r[1] || '').trim().toUpperCase(), w = ck.wfm || {};
+      const uuid = w.uuid || F.byNo[no]; if (!uuid) return;
+      const st = String(r[8] || '').slice(0, 10);
+      const fin = (F.finals[uuid] || []).filter(x => !st || x.d >= st); if (!fin.length) return;
+      const row = r.slice();
+      ck.closeout = 'invoiced'; ck.closedAt = now; row[13] = 'Y';
+      ck.wfm = Object.assign(w, { uuid: uuid, finalInvoice: fin.map(x => x.no + ' ' + x.d).join(', '), syncedAt: now });
+      row[17] = JSON.stringify(ck); row[20] = now;
+      summary.closed.push(no + ' (final invoice ' + fin.map(x => x.no).join(', ') + ')');
       if (!dryRun) book[b].rows[i] = row;
     }));
 
@@ -1302,4 +1328,20 @@ function wfmCloseList() {
   Logger.log('Would mark $ Invoiced (' + (r.closed || []).length + '): ' + (r.closed || []).join(', '));
   Logger.log('Would add (' + (r.added || []).length + '): ' + (r.added || []).join(', '));
   Logger.log('Stopped: ' + JSON.stringify(r.stopped || null));
+}
+
+/** Read-only: WorkflowMax status + invoices for the given schedule job numbers (default: the Nov "not invoiced" list). */
+function wfmJobCheck(nos) {
+  nos = nos || ['J015666', 'J015753', 'J015738', 'J015610', 'J015741', 'J015679', 'J015739', 'J015454', 'J015452', 'J015631'];
+  const statuses = wfmStatusMap_(); CacheService.getScriptCache().remove('wfm_claims'); wfmClaimsMap_();
+  const F = _wfmFinals || { finals: {}, byNo: {} }, want = {}; nos.forEach(n => want[String(n).toUpperCase()] = 1);
+  const since = Utilities.formatDate(new Date(Date.now() - 200 * 86400000), WFM.TZ, 'yyyy-MM-dd'), found = {};
+  for (let page = 1; page <= 40; page++) {
+    const l = wfmList_(wfmGet_('jobs?status=standard,completed&updatedSince=' + since + '&includes=quotes,custom-fields&sort=updated&order=asc&pageSize=100&page=' + page));
+    l.forEach(j => { const n = String(j.jobNumber || '').toUpperCase(); if (want[n]) found[n] = j; }); if (l.length < 100) break;
+  }
+  const inv = {}; try { const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(WFM.INVOICE_SHEET); sh.getDataRange().getValues().slice(1).forEach(r => { const n = String(r[3] || '').toUpperCase(); if (want[n]) (inv[n] = inv[n] || []).push(r[0] + ' ' + r[1] + ' $' + r[6] + ' ' + r[8]); }); } catch (e) {}
+  nos.forEach(n => { n = String(n).toUpperCase(); const j = found[n];
+    Logger.log(n + ' | ' + (j ? (statuses[j.jobStatusUUID] || '?') + ' | ' + (j.name || '') + ' | start ' + wfmDate_(j.startDate) + ' due ' + wfmDate_(j.dueDate) + ' | value $' + wfmJobValue_(j).value : 'not found in WorkflowMax (last 200 days)') +
+      ' | invoices: ' + ((inv[n] || []).join('; ') || 'none') + ' | final: ' + (((F.finals[(j && j.uuid) || F.byNo[n]] || []).map(x => x.no).join(', ')) || 'no')); });
 }
