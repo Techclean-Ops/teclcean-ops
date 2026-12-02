@@ -258,16 +258,19 @@ function wfmStatusMap_() {
   c.put('wfm_status', JSON.stringify(m), 21600);
   return m;
 }
+let _wfmNamesOff = false;   // set once WorkflowMax rate-limits a name lookup (or the warm-up time is used up): no more lookups this run
 function wfmName_(kind, uuid) {
   if (!uuid) return '';
   const c = CacheService.getScriptCache(), key = 'wfm_' + kind + '_' + uuid, hit = c.get(key);
   if (hit !== null) return hit;
+  if (_wfmNamesOff) return '';                         // not cached — left blank, filled in on a later run
   let name = '';
   try {
-    const r = wfmGet_((kind === 'client' ? 'clients/' : 'staff/') + uuid);
+    const r = wfmGetOnce_((kind === 'client' ? 'clients/' : 'staff/') + uuid);   // one try, no waiting
+    if (!r) { _wfmNamesOff = true; return ''; }
     const o = r.data || r;
     name = o.name || [o.firstName, o.lastName].filter(Boolean).join(' ') || '';
-  } catch (e) { wfmLog_('Lookup ' + kind + ' ' + uuid + ': ' + e.message); }
+  } catch (e) { wfmLog_('Lookup ' + kind + ' ' + uuid + ': ' + e.message); return ''; }
   c.put(key, name, 21600);
   return name;
 }
@@ -680,7 +683,8 @@ function wfmRun_(dryRun) {
       if (list.length < 100) break;
     }
     // warm the client / manager name cache now (WorkflowMax calls) so nothing slow runs while the sheet is locked
-    jobs.forEach(j => { try { wfmName_('client', j.clientUUID); wfmName_('staff', j.jobManagerUUID); } catch (e) {} });
+    _wfmNamesOff = false; const namesEnd = Date.now() + 90000;   // at most 90 s on names, so a 200-day check can't run out of time
+    jobs.forEach(j => { if (Date.now() > namesEnd) _wfmNamesOff = true; try { wfmName_('client', j.clientUUID); wfmName_('staff', j.jobManagerUUID); } catch (e) {} });
 
     if (!lock.tryLock(30000)) return { skipped: 'busy' };
     const ss = SpreadsheetApp.openById(SHEET_ID);
