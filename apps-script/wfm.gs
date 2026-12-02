@@ -1052,6 +1052,22 @@ function wfmMonthlyRebuild() {
   const now = new Date();
   return wfmMonthlyRun_(new Date(now.getFullYear() - 1, 0, 1), now, false);
 }
+/** History in small pieces (3 months a run) so a run never hits Google's 6-minute limit.
+ *  Run by hand until the log says done; the nightly check also does one piece while any remain. */
+function wfmMonthlyBackfill() {
+  const pr = wfmProps_(), next = pr.getProperty('WFM_BACKFILL_NEXT') || '2025-01', now = new Date();
+  if (next === 'done') { Logger.log('Monthly history already complete'); return 'done'; }
+  const from = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)) - 1, 1);
+  const lastFull = new Date(now.getFullYear(), now.getMonth(), 0);           // end of last month (this month is kept fresh daily)
+  if (from > lastFull) { pr.setProperty('WFM_BACKFILL_NEXT', 'done'); wfmLog_('Monthly history: done'); return 'done'; }
+  let to = new Date(from.getFullYear(), from.getMonth() + 3, 0); if (to > lastFull) to = lastFull;
+  const r = wfmMonthlyRun_(from, to, false);
+  if (r && r.skipped) { wfmLog_('Monthly history: sheet busy — try again'); return 'busy'; }
+  const nx = new Date(to.getFullYear(), to.getMonth() + 1, 1), nk = Utilities.formatDate(nx, WFM.TZ, 'yyyy-MM');
+  const done = nx > lastFull; pr.setProperty('WFM_BACKFILL_NEXT', done ? 'done' : nk);
+  wfmLog_('Monthly history: ' + next + ' → ' + Utilities.formatDate(to, WFM.TZ, 'yyyy-MM') + (done ? ' — all history in' : ' — next ' + nk));
+  return done ? 'done' : 'next ' + nk;
+}
 /** Logs one raw invoice and one raw timesheet so the field names can be checked. */
 function wfmMonthlyTest() {
   const d = Utilities.formatDate(new Date(Date.now() - 45 * 86400000), WFM.TZ, 'yyyy-MM-dd');
@@ -1065,13 +1081,12 @@ function wfmMonthlyTest() {
 }
 
 function wfmMonthlyRun_(from, to, dryRun) {
-  const lock = LockService.getScriptLock();
-  if (!dryRun && !lock.tryLock(60000)) return { skipped: 'busy' };
+  const lock = LockService.getScriptLock();   // taken only while the sheet is written, so schedule saves aren't held up
   try {
     const f = Utilities.formatDate(from, WFM.TZ, 'yyyy-MM-dd'), t = Utilities.formatDate(to, WFM.TZ, 'yyyy-MM-dd');
     const months = {};                      // 'yyyy-MM|Branch' → totals
     const add = (ym, br, k, v) => { const key = ym + '|' + br; const o = months[key] || (months[key] = { inv: 0, n: 0, hrs: 0, bill: 0, cost: 0 }); o[k] += v; };
-    const branchOf = wfmJobBranchMap_();
+    const branchOf = wfmJobBranchMap_(40, new Date(from.getTime() - 120 * 86400000));   // jobs updated since well before the window, so older months get their branch
 
     // Invoices: approved, by invoice date. Created-date window is widened because an invoice can be
     // created before its invoice date; anything outside from..to by invoice date is ignored.
@@ -1128,6 +1143,7 @@ function wfmMonthlyRun_(from, to, dryRun) {
     }));
     if (dryRun) return fresh;
 
+    if (!lock.tryLock(60000)) return { skipped: 'busy' };
     const ss = SpreadsheetApp.openById(SHEET_ID);
     const sh = ss.getSheetByName(WFM.MONTHLY_SHEET) || ss.insertSheet(WFM.MONTHLY_SHEET);
     const keep = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, WFM_MONTHLY_HEADERS.length).getValues()
@@ -1146,11 +1162,11 @@ function wfmMonthlyRun_(from, to, dryRun) {
   } catch (e) {
     wfmLog_('Monthly actuals error: ' + e.message);
     throw e;
-  } finally { if (!dryRun) lock.releaseLock(); }
+  } finally { try { if (lock.hasLock()) lock.releaseLock(); } catch (e) {} }
 }
 
 /** job UUID → branch. Uses jobs already in the schedule first, then the job's Branch custom field (cached). */
-function wfmJobBranchMap_(maxCalls) {
+function wfmJobBranchMap_(maxCalls, sinceDate) {
   const known = {};
   try {
     const book = wfmReadBook_(SpreadsheetApp.openById(SHEET_ID));
@@ -1159,8 +1175,8 @@ function wfmJobBranchMap_(maxCalls) {
   const cache = CacheService.getScriptCache();
   // bulk: every job updated in the last 5 months (open + completed), 100 per call — far fewer calls than one per job
   try {
-    const since = Utilities.formatDate(new Date(Date.now() - 155 * 86400000), WFM.TZ, 'yyyy-MM-dd');
-    for (let page = 1; page <= 40; page++) {
+    const since = Utilities.formatDate(sinceDate || new Date(Date.now() - 155 * 86400000), WFM.TZ, 'yyyy-MM-dd');
+    for (let page = 1; page <= 80; page++) {
       const l = wfmList_(wfmGet_('jobs?status=standard,completed&updatedSince=' + since + '&includes=quotes,custom-fields&sort=updated&order=asc&pageSize=100&page=' + page));
       l.forEach(j => { if (j.uuid && known[j.uuid] === undefined) { const b = wfmBranch_(j); if (b) known[j.uuid] = b; } });
       if (l.length < 100) break;
@@ -1313,6 +1329,7 @@ function wfmDaily() {
         wfmLog_('Daily full check: ' + (r.closed || []).length + ' closed, ' + (r.added || []).length + ' added' + (r.stopped ? ' — STOPPED: ' + r.stopped.join('; ') : '')); }
   catch (e) { _wfmSinceDays = 0; wfmLog_('Daily full check: ' + e.message); }
   try { wfmMonthly(); } catch (e) {} try { wfmFillCrew(); } catch (e) {}
+  try { if (wfmProps_().getProperty('WFM_BACKFILL_NEXT') !== 'done') wfmMonthlyBackfill(); } catch (e) {}   // one piece of history a night until done
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
