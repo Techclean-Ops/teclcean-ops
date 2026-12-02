@@ -1055,7 +1055,7 @@ function wfmMonthlyRebuild() {
 /** History in small pieces (3 months a run) so a run never hits Google's 6-minute limit.
  *  Run by hand until the log says done; the nightly check also does one piece while any remain. */
 function wfmMonthlyBackfill() {
-  const pr = wfmProps_(), next = pr.getProperty('WFM_BACKFILL_NEXT') || '2025-01', now = new Date();
+  const pr = wfmProps_(), next = pr.getProperty('WFM_BACKFILL_NEXT') || '2025-12', now = new Date();
   if (next === 'done') { Logger.log('Monthly history already complete'); return 'done'; }
   const from = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)) - 1, 1);
   const lastFull = new Date(now.getFullYear(), now.getMonth(), 0);           // end of last month (this month is kept fresh daily)
