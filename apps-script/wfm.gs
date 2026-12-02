@@ -94,6 +94,7 @@ const WFM = {
   SCOPE: 'openid profile email workflowmax offline_access',
 
   // TechClean WorkflowMax statuses: Planned · Open Wages · On Hold · Completed · Cancelled
+  ADD_CLOSED_FROM: '2026-12-01',   // completed jobs finishing on/after this date are still ADDED (closed off), so same-day jobs aren't missed
   ACTIVE_STATUSES: ['Planned', 'In Progress'],                 // → add / update in schedule ('Planned' = quote approved; can stay Planned while worked)
   HOLD_STATUSES: ['On Hold'],                   // → job shown On hold in the schedule (cleared when it goes back to Planned)
   CLOSED_STATUSES: ['Completed', 'Open Wages'], // → marked $ Invoiced / closed in the schedule. 'Open Wages' = already invoiced,
@@ -700,7 +701,12 @@ function wfmRun_(dryRun) {
 
       const found = wfmFind_(book, j.uuid, jobNo, wfmCF_(j, WFM.CF_ADDRESS) || j.name || '', wfmBranch_(j));   // { branch, idx, how } or null
       if (found && found.how === 'address') summary.linked.push(jobNo + ' → matched by address to "' + (book[found.branch].rows[found.idx][1] || 'no job no') + '" ' + book[found.branch].rows[found.idx][3]);
-      if (!found && !active) { summary.skipped.push(jobNo + ' (' + (status || 'no status') + ')'); continue; }
+      // a job set up and completed between imports (e.g. a same-day pick-up) is added already closed off,
+      // if it finished on/after ADD_CLOSED_FROM — so it counts in the numbers but books no crew
+      let addClosed = false;
+      if (!found && closed && !cancelled) { const fd = wfmDate_(j.completedDate) || wfmDate_(j.dueDate) || wfmDate_(j.startDate);
+        if (fd && fd >= WFM.ADD_CLOSED_FROM) addClosed = true; }
+      if (!found && !active && !addClosed) { summary.skipped.push(jobNo + ' (' + (status || 'no status') + ')'); continue; }
 
       // never ADD a job whose finish date has already passed (old jobs left open in WorkflowMax)
       if (!found && active) { const fin = wfmDate_(j.dueDate) || wfmDate_(j.startDate); const today = Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd');
@@ -735,7 +741,7 @@ function wfmRun_(dryRun) {
       }
 
       // ── closed / invoiced in WorkflowMax
-      if (closed && !active) {
+      if (closed && !active && !addClosed) {
         if (prev && ck.closeout !== 'invoiced') {
           ck.closeout = 'invoiced'; ck.closedAt = now; row[13] = 'Y';
           wfmSetClaims_(w, claimsMap[j.uuid]);
@@ -755,7 +761,7 @@ function wfmRun_(dryRun) {
       if (prev && String(row[14]) === 'Y' && w.flag === 'cancelled') { row[14] = ''; delete w.flag; changes.push('un-cancelled'); }
       // invoiced in the schedule but re-opened in WorkflowMax (payroll) → ignore
       if (prev && ck.closeout === 'invoiced') { summary.skipped.push(jobNo + ' (re-opened in WFM — ignored)'); continue; }
-      if (!active) continue;   // e.g. Planned — not ready to schedule yet
+      if (!active && !addClosed) continue;   // e.g. Planned — not ready to schedule yet
 
       // ── WorkflowMax-owned fields
       const site = wfmCF_(j, WFM.CF_ADDRESS) || j.name || '';
@@ -803,10 +809,13 @@ function wfmRun_(dryRun) {
         if (hasCrew) { w.flag = 'dates'; w.oldStart = oldStart; w.oldFinish = oldFinish; }
       }
       w.uuid = j.uuid; w.status = status; w.syncedAt = now;
+      if (addClosed) {   // already finished in WorkflowMax: closed off on arrival (Open Wages = invoiced; Completed = finished, the final invoice sweep marks it $ Invoiced)
+        ck.closeout = wfmIn_(status, ['Open Wages']) ? 'invoiced' : 'finished'; ck.closedAt = now; row[13] = 'Y'; w.flag = 'addedclosed';
+      }
       ck.wfm = w;
       row[17] = JSON.stringify(ck);
 
-      if (!prev) { row[20] = now; summary.added.push(jobNo + ' → ' + branch); }
+      if (!prev) { row[20] = now; summary.added.push(jobNo + ' → ' + branch + (addClosed ? ' (already completed — added closed)' : '')); }
       else if (changes.length) { row[20] = now; summary.updated.push(jobNo + ': ' + changes.join(', ')); }
       else continue;   // nothing changed
 
