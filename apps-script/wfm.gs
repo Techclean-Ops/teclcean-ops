@@ -1375,6 +1375,25 @@ function wfmJobCheck(nos) {
       ' | invoices: ' + ((inv[n] || []).join('; ') || 'none') + ' | final: ' + (((F.finals[(j && j.uuid) || F.byNo[n]] || []).map(x => x.no).join(', ')) || 'no')); });
 }
 
+/** Read-only: explains what the import does with these WorkflowMax job numbers (edit the list, then Run). */
+function wfmExplain(nos) {
+  nos = nos || ['J015811'];
+  const statuses = wfmStatusMap_(), want = {}; nos.forEach(n => want[String(n).toUpperCase()] = 1);
+  const since = Utilities.formatDate(new Date(Date.now() - 200 * 86400000), WFM.TZ, 'yyyy-MM-dd'), found = {};
+  for (let page = 1; page <= 40; page++) {
+    const l = wfmList_(wfmGet_('jobs?status=standard,completed&updatedSince=' + since + '&includes=quotes,custom-fields&sort=updated&order=asc&pageSize=100&page=' + page));
+    l.forEach(j => { const n = String(j.jobNumber || '').toUpperCase(); if (want[n]) found[n] = j; }); if (l.length < 100) break;
+  }
+  const book = wfmReadBook_(SpreadsheetApp.openById(SHEET_ID));
+  nos.forEach(n => { n = String(n).toUpperCase(); const j = found[n];
+    if (!j) { Logger.log(n + ': not in WorkflowMax jobs updated in the last 200 days'); return; }
+    const st = statuses[j.jobStatusUUID] || '?', f = wfmFind_(book, j.uuid, n, wfmCF_(j, WFM.CF_ADDRESS) || j.name || '', wfmBranch_(j));
+    Logger.log(n + ' | status ' + st + ' | completed ' + wfmDate_(j.completedDate) + ' | start ' + wfmDate_(j.startDate) + ' due ' + wfmDate_(j.dueDate) +
+      ' | category "' + wfmCategory_(j) + '" → branch ' + (wfmBranch_(j) || 'NONE') + ' | internal ' + wfmInternalJob_(j) + ' | class ' + (wfmJobClass_(j) || 'none') +
+      ' | on schedule: ' + (f ? f.branch + ' row ' + f.idx + ' (matched by ' + f.how + ': ' + book[f.branch].rows[f.idx][1] + ' ' + book[f.branch].rows[f.idx][3] + ', deleted=' + book[f.branch].rows[f.idx][14] + ', done=' + book[f.branch].rows[f.idx][13] + ')' : 'no'));
+  });
+}
+
 /** Writes the full 200-day check (same rules as the 5-minute import, incl. the safety limits). Run wfmCloseList first. */
 function wfmFullRun() { _wfmSinceDays = 200; const r = wfmRun_(false); Logger.log(JSON.stringify({ closed: r.closed, added: r.added, stopped: r.stopped || null, paused: r.paused || null })); }
 
