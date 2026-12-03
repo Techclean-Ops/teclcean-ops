@@ -1686,7 +1686,7 @@ function needsRun_(mode) {
       if (needsHol_(d, b)) return {d: d, hol: true};
       const ppl = rosterOn(b, d), avail = ppl.filter(n => !awayOf(n, d)), off = ppl.length - avail.length;
       let need = 0; const named = {}, onJobs = {};
-      live.forEach(j => { if (!needsActive_(j, d)) return; const c = needsCrew_(j, d); need += j.staff || c.length;
+      live.forEach(j => { if (!needsActive_(j, d)) return; const c = needsCrew_(j, d); need += c.length || j.staff;
         c.forEach(n => { const k = needsNm_(n); named[k] = 1; (onJobs[k] = onJobs[k] || []).push(j.no); }); });
       const free = avail.filter(n => !named[needsNm_(n)]);
       return {d: d, need: need, avail: avail.length, off: off, gap: need - avail.length, free: free, dbl: Object.keys(onJobs).filter(k => onJobs[k].length > 1).map(k => ({k: k, jobs: onJobs[k]}))};
@@ -1699,11 +1699,11 @@ function needsRun_(mode) {
     const issues = [];
     nextWk.forEach(j => {
       const act = week.filter(d => needsActive_(j, d)), it = [];
-      const short = act.filter(d => { const c = needsCrew_(j, d); return !c.length || (j.staff && c.length < j.staff); });
-      if (short.length) it.push((short.some(d => !needsCrew_(j, d).length) ? 'no crew named' : 'crew short') + ' — ' + short.map(d => needsNice_(d).slice(0, 3)).join(', '));
+      const none = act.filter(d => !needsCrew_(j, d).length);   // not resourced = nobody named that day
+      if (none.length) it.push('no crew named — ' + none.map(d => needsNice_(d).slice(0, 3)).join(', '));
       const onLeave = []; act.forEach(d => needsCrew_(j, d).forEach(n => { const a = awayOf(n, d); if (a) onLeave.push(n + ' (' + a + ' ' + needsNice_(d).slice(0, 3) + ')'); }));
       if (onLeave.length) it.push('named but away: ' + onLeave.slice(0, 4).join(', ') + (onLeave.length > 4 ? '…' : ''));
-      if (!j.staff) it.push('no crew number set');
+      if (!j.staff && none.length) it.push('no crew number set');
       if (!j.val) it.push('no value');
       if (!j.mgr) it.push('no job manager');
       if (!j.linked) it.push('not linked to WorkflowMax');
@@ -1717,7 +1717,7 @@ function needsRun_(mode) {
     live.filter(j => j.finish >= today && j.start <= horizon).forEach(j => {
       const act = []; for (let d = j.start, n = 0; d <= j.finish && n < 400; d = needsAdd_(d, 1), n++) if (needsActive_(j, d)) act.push(d);
       if (!act.length) return;
-      const crewDays = act.reduce((a, d) => a + (j.staff || needsCrew_(j, d).length), 0);
+      const crewDays = act.reduce((a, d) => a + (needsCrew_(j, d).length || j.staff), 0);
       const cost = costOf(crewDays), pct = j.val ? cost / j.val * 100 : null, why = [];
       if (pct != null && pct > NEEDS.HI && crewDays >= 2) why.push('too many days / crew for the value');
       if (pct != null && pct < NEEDS.LO && j.val >= NEEDS.LO_MIN_VALUE && crewDays > 0) why.push('looks short of days / crew for the value');
@@ -1764,7 +1764,7 @@ function needsRun_(mode) {
       '<table style="border-collapse:collapse"><tr><th style="' + th + '"></th>' + week.map(d => '<th style="' + th + ';text-align:center">' + needsNice_(d) + '</th>').join('') + '<th style="' + th + ';text-align:center">Week</th></tr>' +
       '<tr><td style="' + td + '"><b>Next week</b></td>' + o.w1.map(dayRow).join('') + '<td style="' + td + ';text-align:center"><b>' + o.t1.need + ' / ' + o.t1.avail + '</b></td></tr>' +
       '<tr><td style="' + td + ';color:#666">Week after</td>' + o.w2.map(dayRow).join('') + '<td style="' + td + ';text-align:center;color:#666">' + o.t2.need + ' / ' + o.t2.avail + '</td></tr></table>' +
-      '<p style="' + F + ';font-size:12px;color:#666;margin:4px 0">Needed = each job\'s crew number (or the people named) on the days it runs. Available = ' + b + ' roster on the day, less leave, sick and training, plus anyone seconded in.' +
+      '<p style="' + F + ';font-size:12px;color:#666;margin:4px 0">Needed = the people named on each job on the days it runs (its crew number where nobody is named yet). Available = ' + b + ' roster on the day, less leave, sick and training, plus anyone seconded in.' +
       (o.w1.some(x => !x.hol && x.free.length) ? ' Not on a job yet: ' + o.w1.filter(x => !x.hol && x.free.length).map(x => needsNice_(x.d).slice(0, 3) + ' ' + x.free.map(n => n.split(' ')[0]).join(', ')).join(' · ') : '') + '</p>';
     h += '<h3 style="' + F + ';margin:18px 0 6px">2. Jobs next week that need something (' + o.issues.length + ')</h3>' + (o.issues.length ?
       '<table style="border-collapse:collapse"><tr><th style="' + th + '">Job</th><th style="' + th + '">Starts / on</th><th style="' + th + '">Manager</th><th style="' + th + '">Needs</th></tr>' +
