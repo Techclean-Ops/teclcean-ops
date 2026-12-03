@@ -1237,6 +1237,7 @@ body.tv .bd-week.dens-t .bd-job{height:25px;font-size:13px}
 .hc-away .aw-ico,.rs-card h4 .aw-ico{width:16px;height:16px}
 .aw-lg{display:inline-flex;align-items:center;gap:4px}
 .nw-br{background:var(--panel,#1e2023);border:1px solid rgba(128,128,128,.25);border-radius:10px;padding:12px 14px;margin:12px 0}.nw-bh{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.nw-bh h3{margin:0;font-size:17px}.nw-sec{font-weight:700;margin:14px 0 6px;font-size:14px}.nw-t{border-collapse:collapse;font-size:12.5px;width:100%}.nw-t th{text-align:left;padding:5px 8px;background:rgba(128,128,128,.15);font-weight:600}.nw-t td{padding:5px 8px;border-bottom:1px solid rgba(128,128,128,.18);vertical-align:top}.nw-l tr:not(:first-child){cursor:pointer}.nw-l tr:not(:first-child):hover{background:rgba(168,200,0,.08)}.nw-c{text-align:center}.nw-c small{display:block;font-size:10.5px;opacity:.85}.nw-short{background:rgba(239,68,68,.18);color:#EF4444;font-weight:700}.nw-spare{background:rgba(168,200,0,.12)}.nw-note{font-size:11.5px;opacity:.75;margin:5px 0}.nw-ok{color:#A8C800;font-size:13px}
+.rs-chip.rs-acc{background:rgba(251,146,60,.2)!important;color:#FDBA74!important;border-color:rgba(251,146,60,.5)!important}.rs-chip.rs-unpaid{background:rgba(148,163,184,.2)!important;color:#CBD5E1!important;border-color:rgba(148,163,184,.5)!important}body.light .rs-chip.rs-acc{color:#9A3412!important}body.light .rs-chip.rs-unpaid{color:#334155!important}
 </style>
 <style id="light-css">
 body.light{--c-bg:#E5E6E7;--c-surface:#E0E1E3;--c-panel:#DBDCDE;--c-border:#A3A6AA;--c-border-lt:#9A9EA2;--c-navy:#E5E6E7;--c-muted:#8A8B8E;--c-text:#202020;--c-text-dim:#5F6265;--c-white:#1A1A1A}
@@ -1634,6 +1635,8 @@ body.light .nw-l tr:not(:first-child):hover{background:rgba(168,200,0,0.08)}
 body.light .nw-short{background:rgba(239,68,68,0.18);color:#960D0D}
 body.light .nw-spare{background:rgba(168,200,0,0.12)}
 body.light .nw-ok{color:#89A300}
+body.light .rs-chip.rs-acc{background:rgba(251,146,60,0.2) !important;color:#A15302 !important;border-color:rgba(251,146,60,0.5) !important}
+body.light .rs-chip.rs-unpaid{background:rgba(148,163,184,0.2) !important;color:#3C5067 !important;border-color:rgba(148,163,184,0.5) !important}
 body.light{color-scheme:light}
 body.light{--c-bg:#DFE2E6;--c-surface:#E8EBEE;--c-panel:#EEF0F2;background:#DFE2E6}
 body.light #main,body.light .panel{background:#DFE2E6}
@@ -1656,6 +1659,7 @@ body.light #theme-btn{background:#FFFFFF}
 body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 </style><!--/light-css-->
+
 
 
 
@@ -2802,7 +2806,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v130-202612040905';
+const APP_VERSION = 'v131-202612040915';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -3134,8 +3138,8 @@ function renderCal(){
     const names=leaveData[d]||[];
     const cnt=names.length;
     if(!cnt) return `<td onclick="openAbsenceModal('leave','${d}')" title="Click to book leave"><span class="abs-add-hint">+</span></td>`;
-    const preview=names.slice(0,2).map(n=>(isSick(n,d)?'🤒':'')+n.split(' ')[0]).join(', ')+(names.length>2?` +${names.length-2}`:'');
-    return `<td onclick="openAbsenceModal('leave','${d}')" title="${names.map(n=>n+(isSick(n,d)?' (sick)':'')).join(', ')} on leave"><span class="abs-chip abs-chip-leave">${preview}</span><span style="font-size:8px;color:#C084FC;font-weight:700">${cnt}</span></td>`;
+    const preview=names.slice(0,2).map(n=>{ const kd=lvKindOf(n,d); return (kd?LV_KINDS[kd].ic:'')+n.split(' ')[0]; }).join(', ')+(names.length>2?` +${names.length-2}`:'');
+    return `<td onclick="openAbsenceModal('leave','${d}')" title="${names.map(n=>{ const kd=lvKindOf(n,d); return n+(kd?' ('+LV_KINDS[kd].lb+')':''); }).join(', ')} on leave"><span class="abs-chip abs-chip-leave">${preview}</span><span style="font-size:8px;color:#C084FC;font-weight:700">${cnt}</span></td>`;
   }).join('');body+='</tr>';
   // Training/Compliance row
   body+=`<tr class="tr-train"><td class="td-sticky">📋 TRAINING / COMPLIANCE</td>`;
@@ -4135,7 +4139,7 @@ function lvBalOf(name){ const k=_nm(name); return lvBalList().find(x=>x&&_nm(x.n
 function _lvDaysOf(name){   // every annual / sick day booked for this person (any branch)
   const k=_nm(name), out=[];
   ['Auckland','Wellington','Christchurch'].forEach(b=>{ const m=(S.leave&&S.leave[b])||{};
-    Object.keys(m).forEach(d=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; if((m[d]||[]).some(n=>typeof n==='string'&&_nm(n)===k)) out.push({d,sick:isSick(name,d)}); }); });
+    Object.keys(m).forEach(d=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; if((m[d]||[]).some(n=>typeof n==='string'&&_nm(n)===k)){ const kd=lvKindOf(name,d); if(kd!=='acc'&&kd!=='unpaid') out.push({d,sick:kd==='sick'}); } }); });
   return out.sort((a,b)=>a.d.localeCompare(b.d));
 }
 function _lvAnnivs(start, from, to){   // anniversaries in (from, to]
@@ -4182,13 +4186,13 @@ function _lvRange(){
 }
 function _lvData(brs){
   const [from,to]=_lvRange(), today=dsOf(new Date()), P={};
-  const who=(n,storeBr)=>{ const hb=homeBranch(n)||storeBr; const k=_nm(n); return P[k]||(P[k]={name:n,br:hb,leave:0,sick:0,train:0,ahead:0,aheadSick:0,days:[]}); };
+  const who=(n,storeBr)=>{ const hb=homeBranch(n)||storeBr; const k=_nm(n); return P[k]||(P[k]={name:n,br:hb,leave:0,sick:0,acc:0,unpaid:0,train:0,ahead:0,aheadSick:0,days:[]}); };
   ['Auckland','Wellington','Christchurch'].forEach(b=>{
     [['leave',S.leave],['train',S.training]].forEach(([t,src])=>{ const m=(src&&src[b])||{};
       Object.keys(m).forEach(d=>{ if(d.startsWith('__')||!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; const v=m[d]; if(!Array.isArray(v)) return;
-        v.forEach(n=>{ if(typeof n!=='string'||!n.trim()) return; const p=who(n,b), sick=t==='leave'&&isSick(n,d);
-          if(d>=from&&d<=to&&d<=today){ if(t==='train') p.train++; else if(sick) p.sick++; else p.leave++; p.days.push(d+(t==='train'?' T':sick?' S':' L')); }
-          if(d>today&&t==='leave'){ if(sick) p.aheadSick++; else p.ahead++; } }); }); });
+        v.forEach(n=>{ if(typeof n!=='string'||!n.trim()) return; const p=who(n,b), kd=t==='leave'?lvKindOf(n,d):'', sick=kd==='sick';
+          if(d>=from&&d<=to&&d<=today){ if(t==='train') p.train++; else if(sick) p.sick++; else if(kd==='acc') p.acc++; else if(kd==='unpaid') p.unpaid++; else p.leave++; p.days.push(d+(t==='train'?' T':sick?' S':kd==='acc'?' A':kd==='unpaid'?' U':' L')); }
+          if(d>today&&t==='leave'){ if(sick) p.aheadSick++; else if(!kd) p.ahead++; } }); }); });
   });
   // everyone on a roster shows, even with nothing booked
   brs.forEach(b=>(S.staff[b]||[]).forEach(n=>who(n,b)));
@@ -4208,26 +4212,27 @@ function renderMgmtLeave(el){
       ${tile('Annual leave',head+' days',`${(head/ppl).toFixed(1)} per person · ${ppl} crew`)}
       ${tile('Sick leave',sick+' days',`${(sick/ppl).toFixed(1)} per person · ${sickers.length} people`,sick?'warn':'ok')}
       ${tile('Training / compliance',tr+' days',`${(tr/ppl).toFixed(1)} per person`)}
-      ${tile('Total days off',head+sick+tr+' days','leave + sick + training')}
+      ${tile('ACC / unpaid',sum(rows,'acc')+' / '+sum(rows,'unpaid')+' days',`${rows.filter(p=>p.acc).length} on ACC · ${rows.filter(p=>p.unpaid).length} unpaid`)}
+      ${tile('Total days off',head+sick+sum(rows,'acc')+sum(rows,'unpaid')+tr+' days','leave + sick + ACC + unpaid + training')}
       ${tile('Leave booked ahead',sum(rows,'ahead')+' days',`from tomorrow · ${rows.filter(p=>p.ahead).length} people`,'inv')}
       ${(()=>{ const neg=[]; (br==='All'?MG_BR:[br]).forEach(b=>(S.staff[b]||[]).forEach(n=>{ const x=lvBalance(n); if(x&&(x.alAfter<0||x.sl<0)) neg.push(n.split(' ')[0]+' '+(x.alAfter<0?x.alAfter+' AL':x.sl+' SL')); }));
         return tile('No leave left',neg.length,neg.slice(0,4).join(' · ')||(lvBalList().length?'everyone has leave ✓':'balances not entered yet'),neg.length?'bad':'ok'); })()}
       ${tile('Most sick days',sickers.length?_esc(sickers[0].name.split(' ')[0])+' · '+sickers[0].sick:'—',sickers.slice(1,4).map(p=>_esc(p.name.split(' ')[0])+' '+p.sick).join(' · ')||'none',sickers.length&&sickers[0].sick>=5?'bad':'')}
     </div>`;
   // by branch + company
-  h+=`<div class="tr-card"><div class="tr-head"><h3>By branch · ${_esc(lbl)}</h3></div><table class="iv-tbl"><thead><tr><th>Branch</th><th class="n">Crew</th><th class="n">Annual leave</th><th class="n">Sick</th><th class="n">Sick / person</th><th class="n">Training</th><th class="n">Total days off</th><th class="n">Leave booked ahead</th><th></th></tr></thead><tbody>`;
-  const line=(name,r,n,bold,b)=>`<tr${bold?' style="font-weight:700"':''}><td>${name}</td><td class="n">${n}</td><td class="n">${sum(r,'leave')}</td><td class="n">${sum(r,'sick')}</td><td class="n">${n?(sum(r,'sick')/n).toFixed(1):'—'}</td><td class="n">${sum(r,'train')}</td><td class="n">${sum(r,'leave')+sum(r,'sick')+sum(r,'train')}</td><td class="n">${sum(r,'ahead')}</td><td class="n">${b?`<button class="bd-pill" style="padding:2px 8px" onclick="lvEmailOpen('${b}')">✉ Email manager</button>`:''}</td></tr>`;
+  h+=`<div class="tr-card"><div class="tr-head"><h3>By branch · ${_esc(lbl)}</h3></div><table class="iv-tbl"><thead><tr><th>Branch</th><th class="n">Crew</th><th class="n">Annual leave</th><th class="n">Sick</th><th class="n">Sick / person</th><th class="n">ACC</th><th class="n">Unpaid</th><th class="n">Training</th><th class="n">Total days off</th><th class="n">Leave booked ahead</th><th></th></tr></thead><tbody>`;
+  const line=(name,r,n,bold,b)=>`<tr${bold?' style="font-weight:700"':''}><td>${name}</td><td class="n">${n}</td><td class="n">${sum(r,'leave')}</td><td class="n">${sum(r,'sick')}</td><td class="n">${n?(sum(r,'sick')/n).toFixed(1):'—'}</td><td class="n">${sum(r,'acc')}</td><td class="n">${sum(r,'unpaid')}</td><td class="n">${sum(r,'train')}</td><td class="n">${sum(r,'leave')+sum(r,'sick')+sum(r,'acc')+sum(r,'unpaid')+sum(r,'train')}</td><td class="n">${sum(r,'ahead')}</td><td class="n">${b?`<button class="bd-pill" style="padding:2px 8px" onclick="lvEmailOpen('${b}')">✉ Email manager</button>`:''}</td></tr>`;
   const all=_lvData(MG_BR);
   MG_BR.forEach(b=>{ h+=line(`<b style="color:${BRANCH_COLORS[b]}">${b}</b>`,all.filter(p=>p.br===b),staffN(b),false,b); });
   h+=line('Company-wide',all,MG_BR.reduce((a,b)=>a+staffN(b),0),true)+`</tbody></table></div>`;
   // per person
   h+=`<div class="tr-card"><div class="tr-head"><h3>Per person · ${_esc(lbl)}</h3><input type="search" placeholder="Find a person…" value="${_esc(LV.q||'')}" oninput="LV.q=this.value;clearTimeout(window._lvT);window._lvT=setTimeout(()=>{renderMgmt();const i=document.querySelector('#mgmt-body input[type=search]');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length);}},250)" style="margin-left:auto;max-width:200px">
     <button class="bd-pill" style="margin-left:6px" onclick="lvExport()">⬇ Download (Excel)</button><button class="bd-pill" style="margin-left:6px" onclick="lvPrint()">🖨 Print / PDF</button></div>
-    <table class="iv-tbl"><thead><tr><th>Name</th><th>Branch</th><th class="n">Annual leave</th><th class="n">Sick</th><th class="n">Training</th><th class="n">Total</th><th class="n">Booked ahead</th><th>Recent days off</th></tr></thead><tbody>`;
-  (br==='All'?MG_BR:[br]).forEach(b=>{ const r=shown.filter(p=>p.br===b).sort((a,c)=>(c.leave+c.sick+c.train)-(a.leave+a.sick+a.train)||a.name.localeCompare(c.name)); if(!r.length) return;
-    if(br==='All') h+=`<tr><td colspan="8" style="color:${BRANCH_COLORS[b]};font-weight:700;padding-top:10px">${b}</td></tr>`;
-    r.forEach(p=>{ const last=p.days.sort().slice(-4).reverse().map(x=>`${_fmtD(x.slice(0,10)).split(' ').slice(1).join(' ')}${x.endsWith('S')?' 🤒':x.endsWith('T')?' 📋':''}`).join(', ');
-      h+=`<tr><td>${_esc(p.name)}</td><td>${BR_CODE[p.br]||p.br}</td><td class="n">${p.leave||'—'}</td><td class="n">${p.sick?`<span class="iv-flag ${p.sick>=5?'bad':'warn'}">${p.sick}</span>`:'—'}</td><td class="n">${p.train||'—'}</td><td class="n"><b>${p.leave+p.sick+p.train||'—'}</b></td><td class="n">${p.ahead||'—'}</td><td style="color:var(--c-muted);font-size:11px">${last}</td></tr>`; }); });
+    <table class="iv-tbl"><thead><tr><th>Name</th><th>Branch</th><th class="n">Annual leave</th><th class="n">Sick</th><th class="n">ACC</th><th class="n">Unpaid</th><th class="n">Training</th><th class="n">Total</th><th class="n">Booked ahead</th><th>Recent days off</th></tr></thead><tbody>`;
+  (br==='All'?MG_BR:[br]).forEach(b=>{ const r=shown.filter(p=>p.br===b).sort((a,c)=>(c.leave+c.sick+c.acc+c.unpaid+c.train)-(a.leave+a.sick+a.acc+a.unpaid+a.train)||a.name.localeCompare(c.name)); if(!r.length) return;
+    if(br==='All') h+=`<tr><td colspan="10" style="color:${BRANCH_COLORS[b]};font-weight:700;padding-top:10px">${b}</td></tr>`;
+    r.forEach(p=>{ const last=p.days.sort().slice(-4).reverse().map(x=>`${_fmtD(x.slice(0,10)).split(' ').slice(1).join(' ')}${x.endsWith('S')?' 🤒':x.endsWith('A')?' 🩹':x.endsWith('U')?' ⏸':x.endsWith('T')?' 📋':''}`).join(', ');
+      h+=`<tr><td>${_esc(p.name)}</td><td>${BR_CODE[p.br]||p.br}</td><td class="n">${p.leave||'—'}</td><td class="n">${p.sick?`<span class="iv-flag ${p.sick>=5?'bad':'warn'}">${p.sick}</span>`:'—'}</td><td class="n">${p.acc||'—'}</td><td class="n">${p.unpaid||'—'}</td><td class="n">${p.train||'—'}</td><td class="n"><b>${p.leave+p.sick+p.acc+p.unpaid+p.train||'—'}</b></td><td class="n">${p.ahead||'—'}</td><td style="color:var(--c-muted);font-size:11px">${last}</td></tr>`; }); });
   h+=`</tbody></table>`+lvBalancesHtml(br==='All'?MG_BR:[br])+`<div class="iv-note" style="margin-top:8px">Counts the days booked in the schedule (one entry = one day; weekends only if they were booked). Sick = days booked as 🤒 Sick leave from 25 Nov 2026 — earlier sick days were booked as plain leave. People are grouped by their home branch.</div></div>`;
   el.innerHTML=h;
 }
@@ -4286,12 +4291,12 @@ function lvBalSave(){
   document.getElementById('lv-bal-ov').classList.remove('open'); renderAll(); toast(n+' balance'+(n!==1?'s':'')+' saved ✓');
 }
 function lvEmailOpen(b){
-  const [from,to,lbl]=_lvRange(), r=_lvData([b]).sort((x,y)=>(y.leave+y.sick+y.train)-(x.leave+x.sick+x.train)||x.name.localeCompare(y.name)), mg=_ivMgrs(b);
+  const [from,to,lbl]=_lvRange(), r=_lvData([b]).sort((x,y)=>(y.leave+y.sick+y.acc+y.unpaid+y.train)-(x.leave+x.sick+x.acc+x.unpaid+x.train)||x.name.localeCompare(y.name)), mg=_ivMgrs(b);
   const sum=k=>r.reduce((t,p)=>t+p[k],0), first=mg.map(x=>String(x.name).split(' ')[0]).join(' / ')||'team';
-  const pad=(v,n)=>String(v).padEnd(n), off=r.filter(p=>p.leave+p.sick+p.train);
+  const pad=(v,n)=>String(v).padEnd(n), off=r.filter(p=>p.leave+p.sick+p.acc+p.unpaid+p.train);
   const body=`Hi ${first},\n\nHere's the ${b} leave summary for ${lbl} (${_fmtD(from)} – ${_fmtD(to)}), from the schedule:\n\n`+
-    `  Annual leave: ${sum('leave')} days · Sick: ${sum('sick')} days · Training: ${sum('train')} days · Total: ${sum('leave')+sum('sick')+sum('train')} days\n\n`+
-    (off.length?`  ${pad('Name',24)}${pad('Leave',7)}${pad('Sick',6)}${pad('Train',7)}Total\n`+off.map(p=>`  ${pad(p.name,24)}${pad(p.leave,7)}${pad(p.sick,6)}${pad(p.train,7)}${p.leave+p.sick+p.train}`).join('\n'):'  No leave, sick or training days booked.')+
+    `  Annual leave: ${sum('leave')} days · Sick: ${sum('sick')} days · ACC: ${sum('acc')} · Unpaid: ${sum('unpaid')} · Training: ${sum('train')} days · Total: ${sum('leave')+sum('sick')+sum('acc')+sum('unpaid')+sum('train')} days\n\n`+
+    (off.length?`  ${pad('Name',24)}${pad('Leave',7)}${pad('Sick',6)}${pad('ACC',5)}${pad('Unpd',6)}${pad('Train',7)}Total\n`+off.map(p=>`  ${pad(p.name,24)}${pad(p.leave,7)}${pad(p.sick,6)}${pad(p.acc,5)}${pad(p.unpaid,6)}${pad(p.train,7)}${p.leave+p.sick+p.acc+p.unpaid+p.train}`).join('\n'):'  No leave, sick or training days booked.')+
     (r.some(p=>p.ahead)?`\n\nLeave already booked ahead: `+r.filter(p=>p.ahead).map(p=>`${p.name.split(' ')[0]} ${p.ahead}d`).join(', '):'')+
     (()=>{ const bl=r.map(p=>({p,x:lvBalance(p.name)})).filter(o=>o.x); if(!bl.length) return '';
       return `\n\nLeave balances today (annual left after bookings / sick left):\n`+bl.map(o=>`  ${pad(o.p.name,24)}${pad(o.x.alAfter+(o.x.alAfter<0?' ⚠':''),8)}${o.x.sl}`).join('\n'); })()+
@@ -4300,15 +4305,15 @@ function lvEmailOpen(b){
 }
 function lvExport(){
   const [from,to,lbl]=_lvRange(), rows=_lvData(MG.br==='All'?MG_BR:[MG.br]), q=v=>{ v=v==null?'':String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
-  let csv='Leave & sick - '+lbl+' ('+from+' to '+to+')\nName,Branch,Annual leave days,Sick days,Training days,Total days off,Leave booked ahead\n';
-  rows.sort((a,b)=>a.br.localeCompare(b.br)||a.name.localeCompare(b.name)).forEach(p=>{ csv+=[p.name,p.br,p.leave,p.sick,p.train,p.leave+p.sick+p.train,p.ahead].map(q).join(',')+'\n'; });
-  csv+='\nDays off\nName,Date,Type\n'; rows.forEach(p=>p.days.sort().forEach(x=>{ csv+=[p.name,x.slice(0,10),x.endsWith('S')?'Sick':x.endsWith('T')?'Training':'Annual leave'].map(q).join(',')+'\n'; }));
+  let csv='Leave & sick - '+lbl+' ('+from+' to '+to+')\nName,Branch,Annual leave days,Sick days,ACC days,Unpaid days,Training days,Total days off,Leave booked ahead\n';
+  rows.sort((a,b)=>a.br.localeCompare(b.br)||a.name.localeCompare(b.name)).forEach(p=>{ csv+=[p.name,p.br,p.leave,p.sick,p.acc,p.unpaid,p.train,p.leave+p.sick+p.acc+p.unpaid+p.train,p.ahead].map(q).join(',')+'\n'; });
+  csv+='\nDays off\nName,Date,Type\n'; rows.forEach(p=>p.days.sort().forEach(x=>{ csv+=[p.name,x.slice(0,10),x.endsWith('S')?'Sick':x.endsWith('A')?'ACC':x.endsWith('U')?'Unpaid':x.endsWith('T')?'Training':'Annual leave'].map(q).join(',')+'\n'; }));
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'})); a.download=`Leave_and_sick_${MG.br}_${LV.p}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
 function lvPrint(){
   const [from,to,lbl]=_lvRange(), brs=MG.br==='All'?MG_BR:[MG.br], all=_lvData(brs), esc=_esc;
   const w=window.open('','_blank'); if(!w){ toast('Allow pop-ups to print','err'); return; }
-  const tbl=r=>`<table><tr><th>Name</th><th>Annual leave</th><th>Sick</th><th>Training</th><th>Total</th><th>Booked ahead</th></tr>${r.sort((a,b)=>(b.leave+b.sick+b.train)-(a.leave+a.sick+a.train)).map(p=>`<tr><td>${esc(p.name)}</td><td>${p.leave}</td><td>${p.sick}</td><td>${p.train}</td><td><b>${p.leave+p.sick+p.train}</b></td><td>${p.ahead}</td></tr>`).join('')}</table>`;
+  const tbl=r=>`<table><tr><th>Name</th><th>Annual leave</th><th>Sick</th><th>ACC</th><th>Unpaid</th><th>Training</th><th>Total</th><th>Booked ahead</th></tr>${r.sort((a,b)=>(b.leave+b.sick+b.acc+b.unpaid+b.train)-(a.leave+a.sick+a.acc+a.unpaid+a.train)).map(p=>`<tr><td>${esc(p.name)}</td><td>${p.leave}</td><td>${p.sick}</td><td>${p.acc}</td><td>${p.unpaid}</td><td>${p.train}</td><td><b>${p.leave+p.sick+p.acc+p.unpaid+p.train}</b></td><td>${p.ahead}</td></tr>`).join('')}</table>`;
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Leave & sick — ${esc(lbl)}</title><style>body{font-family:Arial,sans-serif;margin:16mm 12mm;font-size:10pt}h1{font-size:15pt;margin:0}h2{font-size:12pt;margin:14px 0 4px}.sub{color:#666;font-size:9pt;margin-bottom:8px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:3px 6px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#f2f2f2}</style></head><body>
     <h1>Leave &amp; sick — ${esc(lbl)}</h1><div class="sub">${_fmtD(from)} – ${_fmtD(to)} · printed ${_fmtD(dsOf(new Date()))} · TechClean Operations Schedule</div>
     ${brs.map(b=>`<h2>${esc(b)}</h2>`+tbl(all.filter(p=>p.br===b))).join('')}<script>setTimeout(()=>window.print(),300)<\/script></body></html>`);
@@ -6904,8 +6909,8 @@ function renderRes(){
       const _homeJobs=_notYet?js.filter(j=>j.branch!==br):[]; if(_notYet) js=js.filter(j=>j.branch===br);
       const clash=(js.length+(onLv?1:0)+(onTr?1:0))>1;
       let c='';
-      if(onLv){ const _sk=isSick(nm,d), _b=lvBalOf(nm)?lvBalance(nm,d):null, _neg=_b&&(_sk?_b.sl:_b.al)<0;
-        c+=`<span class="rs-chip rs-leave ${_sk?'rs-sick':''} ${clash?'rs-clash':''}" ${_neg?`style="outline:2px solid #EF4444" title="No ${_sk?'sick':'annual'} leave left — ${_sk?_b.sl:_b.al} days"`:''}>${_sk?'🤒 Sick':'🏖 Leave'}${_neg?' ⚠':''}</span>`; }
+      if(onLv){ const _kd=lvKindOf(nm,d), _sk=_kd==='sick', _b=lvBalOf(nm)&&(!_kd||_sk)?lvBalance(nm,d):null, _neg=_b&&(_sk?_b.sl:_b.al)<0;
+        c+=`<span class="rs-chip rs-leave ${_sk?'rs-sick':_kd?'rs-'+_kd:''} ${clash?'rs-clash':''}" ${_neg?`style="outline:2px solid #EF4444" title="No ${_sk?'sick':'annual'} leave left — ${_sk?_b.sl:_b.al} days"`:''}>${lvChipLabel(nm,d)}${_neg?' ⚠':''}</span>`; }
       if(onTr) c+=`<span class="rs-chip rs-train ${clash?'rs-clash':''}">📋 Training</span>`;
       if(_secAway&&!js.length) c+=`<span class="rs-chip rs-sec" title="Allocated to ${_sec.to} ${_fmtD(_sec.start)} – ${_fmtD(_sec.end)}">⇄ ${BR_CODE[_sec.to]||_sec.to}</span>`;
       if(_notYet&&!js.length) c+=`<span class="rs-free" style="color:#5A5D61" title="Back with ${homeBranch(nm)} — not allocated to ${br} this day${_homeJobs.length?' · '+_homeJobs.length+' '+homeBranch(nm)+' job'+(_homeJobs.length>1?'s':''):''}">· ${BR_CODE[homeBranch(nm)]||''}</span>`;
@@ -7313,9 +7318,25 @@ function _sickSet(br, ds, name, on){
   if(out.length) S.training[br].__sick=out; else delete S.training[br].__sick;
 }
 function isSick(name, d){ const k=_nm(name); return ['Auckland','Wellington','Christchurch'].some(b=>_sickList(b).some(x=>{ const p=String(x).split('|'); return p[0]===d&&_nm(p.slice(1).join('|'))===k; })); }
+// v131: ACC and Unpaid leave — leave (off the roster, same as sick for capacity) plus a marker, like sick.
+// Markers ride the Absences sync as S.training[branch].__acc / .__unpaid = ['yyyy-mm-dd|Name', …].
+// They don't come off annual or sick leave balances.
+const LV_KINDS={sick:{k:'__sick',ic:'🤒',lb:'Sick',rm:'sick leave'},acc:{k:'__acc',ic:'🩹',lb:'ACC',rm:'ACC leave'},unpaid:{k:'__unpaid',ic:'⏸',lb:'Unpaid',rm:'unpaid leave'}};
+function _mkList(kind,br){ const t=S.training&&S.training[br], k=LV_KINDS[kind].k; return (t&&Array.isArray(t[k]))?t[k]:[]; }
+function _mkSet(kind,br,ds,name,on){
+  if(kind==='sick') return _sickSet(br,ds,name,on);
+  if(!S.training[br]) S.training[br]={}; const key=LV_KINDS[kind].k;
+  const l=_mkList(kind,br).filter(x=>{ const p=String(x).split('|'); return !(p[0]===ds&&_nm(p.slice(1).join('|'))===_nm(name)); });
+  if(on) l.push(ds+'|'+name);
+  const cut=dsOf(addD(new Date(),-400)), out=l.filter(x=>String(x).slice(0,10)>=cut);
+  if(out.length) S.training[br][key]=out; else delete S.training[br][key];
+}
+function _mkHas(kind,name,d){ const k=_nm(name); return ['Auckland','Wellington','Christchurch'].some(b=>_mkList(kind,b).some(x=>{ const p=String(x).split('|'); return p[0]===d&&_nm(p.slice(1).join('|'))===k; })); }
+function lvKindOf(name,d){ for(const kd of ['sick','acc','unpaid']) if(_mkHas(kd,name,d)) return kd; return ''; }   // '' = annual leave
+function lvChipLabel(name,d){ const kd=lvKindOf(name,d); return kd?LV_KINDS[kd].ic+' '+LV_KINDS[kd].lb:'🏖 Leave'; }
 function _absSet(type, br, ds, name, on){
-  if(type==='sick'){ _absSet('leave',br,ds,name,on); _sickSet(br,ds,name,on); return; }
-  if(type==='leave') _sickSet(br,ds,name,false);          // plain leave (or leave removed) clears the sick marker
+  if(LV_KINDS[type]){ _absSet('leave',br,ds,name,on); if(on) _mkSet(type,br,ds,name,true); return; }
+  if(type==='leave') Object.keys(LV_KINDS).forEach(kd=>_mkSet(kd,br,ds,name,false));   // plain leave (or leave removed) clears the markers
   const store=type==='leave'?S.leave:S.training;
   if(!store[br]) store[br]={};
   const cur=(store[br][ds]||[]).filter(n=>_nm(n)!==_nm(name));
@@ -7357,8 +7378,8 @@ function rsCellMenu(ev, ds, key){
     <div class="rm-job"><div class="rm-jt"><span class="rm-dot" style="background:${CLASS_COLORS[classKey(j)][0]}"></span>${_esc((j.site||j.jobno||'').split(',')[0])}<span class="rm-when">${j.start?_fmtD(j.start).split(' ').slice(1).join(' ')+(j.finish&&j.finish!==j.start?'–'+_fmtD(j.finish).split(' ').slice(1).join(' '):''):'no dates'}</span></div>
     <div class="rm-btns"><button title="Shift the whole job so it starts ${_fmtD(ds)} (same number of working days) and put ${_esc(name.split(' ')[0])} on it" onclick="rsMoveJobHere('${j.id}','${ds}','${k2}')">Move job here</button>${j.start?`<button title="Keep the job where it is but stretch its dates to include ${_fmtD(ds)}, with ${_esc(name.split(' ')[0])} on that day" onclick="rsStretchJob('${j.id}','${ds}','${k2}')">Add this day</button>`:''}</div></div>`).join(''):'';
   m.innerHTML=`<div class="rm-h">${_esc(name)} · ${_fmtD(ds)}</div>${addHtml}${othHtml}<button onclick="openDayRun('${k2}','${ds}')">🗺 Plan a day run (several jobs)…</button><div class="rm-sec">Leave / training</div>
-    <button onclick="rsQuick('leave','${ds}','${key.replace(/'/g,"\\'")}',${!onLv})">${onLv?(isSick(name,ds)?'✕ Remove sick leave':'✕ Remove leave'):'🏖 On leave'}</button>
-    ${onLv?'':`<button onclick="rsQuick('sick','${ds}','${key.replace(/'/g,"\\'")}',true)">🤒 Sick leave</button>`}
+    <button onclick="rsQuick('leave','${ds}','${key.replace(/'/g,"\\'")}',${!onLv})">${onLv?(()=>{ const kd=lvKindOf(name,ds); return '✕ Remove '+(kd?LV_KINDS[kd].rm:'leave'); })():'🏖 On leave'}</button>
+    ${onLv?'':`<button onclick="rsQuick('sick','${ds}','${key.replace(/'/g,"\\'")}',true)">🤒 Sick leave</button><button onclick="rsQuick('acc','${ds}','${key.replace(/'/g,"\\'")}',true)">🩹 ACC leave</button><button onclick="rsQuick('unpaid','${ds}','${key.replace(/'/g,"\\'")}',true)">⏸ Unpaid leave</button>`}
     <button onclick="rsQuick('training','${ds}','${key.replace(/'/g,"\\'")}',${!onTr})">${onTr?'✕ Remove training':'📋 Training / compliance'}</button>
     <button onclick="openLeaveRange('${key.replace(/'/g,"\\'")}','${ds}')">📅 Book a date range…</button>
     <div class="rm-sec">Branch</div>
@@ -7769,7 +7790,7 @@ function rsQuick(type, ds, key, on){
   if(_w) setTimeout(()=>toast(_w,'err'),2600);
   document.getElementById('rs-menu').style.display='none';
   save(); if(S.gsUrl) autoSync(); renderAll();
-  toast(on?`${name.split(' ')[0]} ${type==='sick'?'off sick':type==='leave'?'on leave':'on training'} ${_fmtD(ds)} ✓`:'Removed');
+  toast(on?`${name.split(' ')[0]} ${type==='sick'?'off sick':type==='acc'?'on ACC leave':type==='unpaid'?'on unpaid leave':type==='leave'?'on leave':'on training'} ${_fmtD(ds)} ✓`:'Removed');
 }
 function openLeaveRange(key, ds){
   document.getElementById('rs-menu').style.display='none';
@@ -7780,7 +7801,7 @@ function openLeaveRange(key, ds){
     <h3>Book leave / sick leave / training</h3>
     <p class="dup-q">Any dates — past or future. Weekends and public holidays are skipped unless you tick them.</p>
     <div class="lv-row"><label>Staff</label><select id="lv-who">${staff.map(n=>`<option ${n===sel?'selected':''}>${_esc(n)}</option>`).join('')}</select></div>
-    <div class="lv-row"><label>Type</label><select id="lv-type"><option value="leave">🏖 Leave</option><option value="sick">🤒 Sick leave</option><option value="training">📋 Training / compliance</option></select></div>
+    <div class="lv-row"><label>Type</label><select id="lv-type"><option value="leave">🏖 Leave</option><option value="sick">🤒 Sick leave</option><option value="acc">🩹 ACC leave</option><option value="unpaid">⏸ Unpaid leave</option><option value="training">📋 Training / compliance</option></select></div>
     <div class="lv-row"><label>From</label><input type="date" id="lv-from" value="${d0}"></div>
     <div class="lv-row"><label>To</label><input type="date" id="lv-to" value="${d0}"></div>
     <label class="dup-all"><input type="checkbox" id="lv-wknd"> Include weekends &amp; public holidays</label>
@@ -7812,7 +7833,7 @@ function saveLeaveRange(on){
   }
   document.getElementById('lv-overlay').classList.remove('open');
   save(); if(S.gsUrl) autoSync(); renderAll();
-  toast(on?`${name.split(' ')[0]}: ${n} day${n!==1?'s':''} ${type==='sick'?'sick leave':type==='leave'?'leave':'training'} booked ✓`:`${n} day${n!==1?'s':''} cleared`);
+  toast(on?`${name.split(' ')[0]}: ${n} day${n!==1?'s':''} ${type==='sick'?'sick leave':type==='acc'?'ACC leave':type==='unpaid'?'unpaid leave':type==='leave'?'leave':'training'} booked ✓`:`${n} day${n!==1?'s':''} cleared`);
   if(on&&onJobs.size) setTimeout(()=>toast(`⚠ ${name.split(' ')[0]} is also rostered on ${[...onJobs].slice(0,2).join(', ')} those days — check the job crew`,'err'),3100);
   if(_w) setTimeout(()=>toast(_w,'err'),onJobs.size?6200:2600);
 }
