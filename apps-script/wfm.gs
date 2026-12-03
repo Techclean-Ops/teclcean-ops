@@ -469,8 +469,10 @@ function wfmJobClass_(job) {
     if (/^\s*\/?\s*(meth)/i.test(d)) return 'Meth';
     if (/^\s*\/?\s*(mou?ld)/i.test(d)) return 'Mould';
     if (/^\s*\/?\s*(needle)/i.test(d)) return 'Needle';
+    if (/^\s*\/?\s*(fire)/i.test(d)) return 'Fire';
     return '';
   }
+  if (/^\s*\/?\s*fire\s*(strip|remed|damage)/i.test(d)) return 'Fire';           // "Fire strip / remediation …"
   if (/^\s*\/?\s*class\s*a\s*(&|and|\/|\+)\s*(class\s*)?b\b/i.test(d)) return 'AB';   // "Class A & B" — both classes on one job
   const m = /^\s*\/?\s*class\s*([ab])\b/i.exec(d);
   if (m) return m[1].toUpperCase();
@@ -775,7 +777,7 @@ function wfmRun_(dryRun) {
       const oldStart = String(row[8] || ''), oldFinish = String(row[9] || '');
 
       set(1, jobNo, 'job no');
-      const handPicked = ['Roof', 'Meth', 'Mould', 'Needle', 'AB'].indexOf(String(row[2])) >= 0 && prev;   // classes set in the schedule stay
+      const handPicked = ['Roof', 'Meth', 'Mould', 'Needle', 'Fire', 'AB'].indexOf(String(row[2])) >= 0 && prev;   // classes set in the schedule stay
       if (cls && !handPicked) set(2, cls, 'class');
       if (!prev && !cls) w.needClass = wfmTick_(j, WFM.CF_TESTING) ? 'testing' : wfmTick_(j, WFM.CF_RESTORATION) ? 'restoration' : 'unknown';   // new job only: class left blank, flagged in the schedule until someone picks it
       set(3, site, 'site');
@@ -1438,6 +1440,15 @@ function wfmJobCheck(nos) {
   nos.forEach(n => { n = String(n).toUpperCase(); const j = found[n];
     Logger.log(n + ' | ' + (j ? (statuses[j.jobStatusUUID] || '?') + ' | ' + (j.name || '') + ' | start ' + wfmDate_(j.startDate) + ' due ' + wfmDate_(j.dueDate) + ' | value $' + wfmJobValue_(j).value : 'not found in WorkflowMax (last 200 days)') +
       ' | invoices: ' + ((inv[n] || []).join('; ') || 'none') + ' | final: ' + (((F.finals[(j && j.uuid) || F.byNo[n]] || []).map(x => x.no).join(', ')) || 'no')); });
+}
+
+/** Read-only: shows which fields WorkflowMax staff records carry (looking for a cost rate per person). */
+function wfmStaffProbe() {
+  const l = wfmList_(wfmGet_('staff?pageSize=200'));
+  Logger.log(l.length + ' staff. Fields: ' + JSON.stringify(Object.keys(l[0] || {})));
+  l.slice(0, 3).forEach(x => { const o = {}; Object.keys(x).forEach(k => { if (!/email|phone|mobile|address/i.test(k)) o[k] = x[k]; }); Logger.log(JSON.stringify(o).slice(0, 1500)); });
+  try { const one = wfmGet_('staff/' + l[0].uuid); Logger.log('One record: ' + JSON.stringify(Object.keys(one.data || one))); const d = one.data || one; ['costRate','rates','rate','cost','chargeRate','billableRate','defaultRates'].forEach(k => { if (d[k] !== undefined) Logger.log(k + ' = ' + JSON.stringify(d[k]).slice(0, 300)); }); } catch (e) { Logger.log('Single staff: ' + e.message); }
+  try { const ts = wfmList_(wfmGet_('timesheets?dateFrom=' + Utilities.formatDate(new Date(Date.now() - 3 * 864e5), WFM.TZ, 'yyyy-MM-dd') + '&pageSize=1')); Logger.log('Timesheet fields: ' + JSON.stringify(ts[0] || {}).slice(0, 1200)); } catch (e) { Logger.log('Timesheet: ' + e.message); }
 }
 
 /** Read-only: explains what the import does with these WorkflowMax job numbers (edit the list, then Run). */
