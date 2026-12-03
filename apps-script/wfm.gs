@@ -1812,3 +1812,19 @@ function absRestore_(backupId) {
     Logger.log(msg); return msg;
   } finally { lock.releaseLock(); }
 }
+
+/** Read-only check: timesheet hours in WorkflowMax per day for the last 14 days (and how many pages the year read takes). */
+function wfmTsProbe() {
+  const today = Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd'), from = Utilities.formatDate(new Date(Date.now() - 14 * 86400000), WFM.TZ, 'yyyy-MM-dd');
+  const byDay = {}; let n = 0, pages = 0;
+  for (let page = 1; page <= 20; page++) {
+    const list = wfmList_(wfmGet_('timesheets?dateFrom=' + from + '&dateTo=' + today + '&pageSize=1000&page=' + page)); pages++;
+    list.forEach(ts => { const d = String(ts.date || '').slice(0, 10); byDay[d] = (byDay[d] || 0) + (Number(ts.time) || 0) / 60; n++; });
+    if (list.length < 1000) break;
+  }
+  const yfrom = Utilities.formatDate(new Date(Date.now() - 365 * 86400000), WFM.TZ, 'yyyy-MM-dd');
+  const p1 = wfmList_(wfmGet_('timesheets?dateFrom=' + yfrom + '&dateTo=' + today + '&pageSize=1000&page=1'));
+  const msg = 'Timesheets ' + from + '→' + today + ': ' + n + ' entries in ' + pages + ' page(s). Hours by day: ' + Object.keys(byDay).sort().map(d => d.slice(5) + ' ' + Math.round(byDay[d])).join(', ') +
+    ' | year read page 1: ' + p1.length + ' rows, dates ' + (p1.length ? String(p1[0].date).slice(0, 10) + ' … ' + String(p1[p1.length - 1].date).slice(0, 10) : '-');
+  Logger.log(msg); return msg;
+}
