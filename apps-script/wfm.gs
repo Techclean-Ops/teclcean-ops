@@ -1752,11 +1752,13 @@ function needsRun_(mode) {
     const dayRow = x => x.hol ? '<td style="' + td + ';color:#999;text-align:center" colspan="1">holiday</td>' :
       '<td style="' + td + ';text-align:center;' + (x.gap > 0 ? 'background:#FDE2E4;color:#B00020;font-weight:bold' : x.gap < -1 ? 'background:#EEF6D6' : '') + '">' +
       x.need + ' / ' + x.avail + '<br><span style="font-size:11px">' + (x.gap > 0 ? x.gap + ' short' : x.gap < 0 ? (-x.gap) + ' spare' : 'even') + '</span></td>';
-    const v1 = o.nextWk.reduce((a, j) => a + j.val, 0);
+    const v1 = o.nextWk.reduce((a, j) => a + j.val, 0), vw = o.nextWk.reduce((a, j) => { let all = 0, n = 0;
+      for (let d = j.start, k = 0; d <= j.finish && k < 400; d = needsAdd_(d, 1), k++) if (needsActive_(j, d)) { all++; if (week.indexOf(d) >= 0) n++; }
+      return a + (all ? j.val * n / all : 0); }, 0);
     let h = '<div style="' + F + ';max-width:900px">' +
       '<p style="' + F + '">Hi ' + (mgrs.map(m => m.name.split(' ')[0]).join(' / ') || 'team') + ',</p>' +
       '<p style="' + F + '">Here is what <b>' + b + '</b> needs for the week of <b>' + needsNice_(week[0]) + '</b>, from the Operations Schedule. Please sort the red items before Monday.</p>' +
-      '<p style="' + F + ';font-size:15px"><b>' + o.nextWk.length + '</b> jobs on next week · <b>' + needsMoney_(v1) + '</b> work value · <b>' + o.t1.need + '</b> crew-days needed vs <b>' + o.t1.avail + '</b> available' +
+      '<p style="' + F + ';font-size:15px"><b>' + o.nextWk.length + '</b> jobs on next week · <b>' + needsMoney_(vw) + '</b> work value this week (' + needsMoney_(v1) + ' full value of these jobs) · <b>' + o.t1.need + '</b> crew-days needed vs <b>' + o.t1.avail + '</b> available' +
       (o.t1.need > o.t1.avail ? ' · <span style="color:#B00020"><b>' + (o.t1.need - o.t1.avail) + ' crew-days short</b> — labour hire or borrow from another branch</span>' : '') + '</p>' +
       '<h3 style="' + F + ';margin:16px 0 6px">1. Crew needed / available</h3>' +
       '<table style="border-collapse:collapse"><tr><th style="' + th + '"></th>' + week.map(d => '<th style="' + th + ';text-align:center">' + needsNice_(d) + '</th>').join('') + '<th style="' + th + ';text-align:center">Week</th></tr>' +
