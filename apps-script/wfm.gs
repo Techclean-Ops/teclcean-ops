@@ -1321,6 +1321,53 @@ function wfmFillRun_(dryRun) {
   } finally { if (!dryRun) lock.releaseLock(); }
 }
 
+/** Actual hours per job from WorkflowMax timesheets (last 365 days), saved on each linked schedule job
+ *  (checklist.wfm.actHrs / actDays / actFrom / actTo) for Admin → Staff optimisation. Read-only on WorkflowMax.
+ *  Runs nightly; run by hand any time. Pulls timesheets without holding the lock; locks only to write. */
+function wfmJobActuals() {
+  const t0 = Date.now(), today = Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd');
+  const from = Utilities.formatDate(new Date(Date.now() - 365 * 86400000), WFM.TZ, 'yyyy-MM-dd');
+  const byJob = {};   // uuid → {h, days:{}, f, t}
+  let complete = true;
+  for (let page = 1; page <= 120; page++) {
+    if (Date.now() - t0 > 240000) { complete = false; break; }       // keep well inside Google's 6-minute limit
+    const list = wfmList_(wfmGet_('timesheets?dateFrom=' + from + '&dateTo=' + today + '&pageSize=1000&page=' + page));
+    list.forEach(ts => {
+      const u = ts.job && ts.job.uuid, d = String(ts.date || '').slice(0, 10), h = (Number(ts.time) || 0) / 60;
+      if (!u || !d || !h) return;
+      const o = byJob[u] || (byJob[u] = { h: 0, days: {}, f: d, t: d });
+      o.h += h; o.days[d] = 1; if (d < o.f) o.f = d; if (d > o.t) o.t = d;
+    });
+    if (list.length < 1000) break;
+  }
+  if (!complete) { wfmLog_('Job actual hours: ran out of time reading timesheets — nothing saved'); return 'incomplete'; }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(60000)) { wfmLog_('Job actual hours: sheet busy — try again'); return 'busy'; }
+  try {
+    const ss = SpreadsheetApp.openById(SHEET_ID), book = wfmReadBook_(ss);
+    let n = 0, changed = false;
+    WFM.BRANCHES.forEach(b => Object.keys(book[b].byWfm).forEach(u => {
+      const o = byJob[u]; if (!o) return;
+      const row = book[b].rows[book[b].byWfm[u]]; if (row[14] === 'Y') return;
+      let ck = {}; try { ck = JSON.parse(row[17] || '{}'); } catch (e) {}
+      const w = ck.wfm || {}, h = Math.round(o.h * 10) / 10, nd = Object.keys(o.days).length;
+      if (w.actHrs === h && w.actDays === nd && w.actTo === o.t) return;
+      w.actHrs = h; w.actDays = nd; w.actFrom = o.f; w.actTo = o.t; ck.wfm = w;
+      row[17] = JSON.stringify(ck); row[20] = new Date().toISOString(); changed = true; n++;
+    }));
+    if (changed) wfmWriteBook_(ss, book);
+    wfmLog_('Job actual hours: ' + Object.keys(byJob).length + ' WorkflowMax jobs with timesheets, ' + n + ' schedule jobs updated');
+    return n;
+  } finally { lock.releaseLock(); }
+}
+
+/** Adds only the 4am job-actual-hours trigger (leaves the import triggers alone). Run once. */
+function wfmInstallActualsTrigger() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'wfmJobActuals').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('wfmJobActuals').timeBased().everyDays(1).atHour(4).inTimezone(WFM.TZ).create();
+  wfmLog_('Job actual hours: nightly 4am run switched ON');
+}
+
 /** Daily job (2am): monthly actuals, then crew fill-in. */
 function wfmDaily() {
   // full 200-day check against WorkflowMax every night: status changes (Completed / Open Wages / On hold / Cancelled) and
@@ -1339,10 +1386,11 @@ function wfmInstallTrigger() {
   wfmRemoveTrigger();
   ScriptApp.newTrigger('wfmImport').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('wfmDaily').timeBased().everyDays(1).atHour(2).inTimezone(WFM.TZ).create();
+  ScriptApp.newTrigger('wfmJobActuals').timeBased().everyDays(1).atHour(4).inTimezone(WFM.TZ).create();
   wfmLog_('5-minute WorkflowMax import + daily monthly actuals and timesheet crew fill-in (2am) switched ON');
 }
 function wfmRemoveTrigger() {
-  ScriptApp.getProjectTriggers().filter(t => ['wfmImport', 'wfmMonthly', 'wfmDaily'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => ['wfmImport', 'wfmMonthly', 'wfmDaily', 'wfmJobActuals'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
 }
 /** Lists WorkflowMax job statuses, custom-field names and one recent job's fields — run once to check the names in WFM settings above. */
 function wfmShowSettings() {
