@@ -1236,6 +1236,7 @@ body.tv .bd-week.dens-t .bd-job{height:25px;font-size:13px}
 .gt-away .aw-ico{width:14px;height:14px}
 .hc-away .aw-ico,.rs-card h4 .aw-ico{width:16px;height:16px}
 .aw-lg{display:inline-flex;align-items:center;gap:4px}
+.nw-br{background:var(--panel,#1e2023);border:1px solid rgba(128,128,128,.25);border-radius:10px;padding:12px 14px;margin:12px 0}.nw-bh{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.nw-bh h3{margin:0;font-size:17px}.nw-sec{font-weight:700;margin:14px 0 6px;font-size:14px}.nw-t{border-collapse:collapse;font-size:12.5px;width:100%}.nw-t th{text-align:left;padding:5px 8px;background:rgba(128,128,128,.15);font-weight:600}.nw-t td{padding:5px 8px;border-bottom:1px solid rgba(128,128,128,.18);vertical-align:top}.nw-l tr:not(:first-child){cursor:pointer}.nw-l tr:not(:first-child):hover{background:rgba(168,200,0,.08)}.nw-c{text-align:center}.nw-c small{display:block;font-size:10.5px;opacity:.85}.nw-short{background:rgba(239,68,68,.18);color:#EF4444;font-weight:700}.nw-spare{background:rgba(168,200,0,.12)}.nw-note{font-size:11.5px;opacity:.75;margin:5px 0}.nw-ok{color:#A8C800;font-size:13px}
 </style>
 <style id="light-css">
 body.light{--c-bg:#E5E6E7;--c-surface:#E0E1E3;--c-panel:#DBDCDE;--c-border:#A3A6AA;--c-border-lt:#9A9EA2;--c-navy:#E5E6E7;--c-muted:#8A8B8E;--c-text:#202020;--c-text-dim:#5F6265;--c-white:#1A1A1A}
@@ -1626,6 +1627,13 @@ body.light .bd-stat.away .s b{color:#404246}
 body.light .hc-grid b.hc-away{color:#046DA0}
 body.light .rs-card.rs-awaycard{border:1px solid rgba(125,211,252,0.45);background:rgba(125,211,252,0.06)}
 body.light .rs-card.rs-awaycard h4{color:#046DA0}
+body.light .nw-br{background:var(--panel,#ECEDEE);border:1px solid rgba(128,128,128,0.25)}
+body.light .nw-t th{background:rgba(128,128,128,0.15)}
+body.light .nw-t td{border-bottom:1px solid rgba(128,128,128,0.18)}
+body.light .nw-l tr:not(:first-child):hover{background:rgba(168,200,0,0.08)}
+body.light .nw-short{background:rgba(239,68,68,0.18);color:#960D0D}
+body.light .nw-spare{background:rgba(168,200,0,0.12)}
+body.light .nw-ok{color:#89A300}
 body.light{color-scheme:light}
 body.light{--c-bg:#DFE2E6;--c-surface:#E8EBEE;--c-panel:#EEF0F2;background:#DFE2E6}
 body.light #main,body.light .panel{background:#DFE2E6}
@@ -1648,6 +1656,7 @@ body.light #theme-btn{background:#FFFFFF}
 body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 </style><!--/light-css-->
+
 
 
 
@@ -2792,7 +2801,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v126-202612031720';
+const APP_VERSION = 'v129-202612040900';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -3679,7 +3688,7 @@ function mgRunningBox(){
   const cell=(lb,c,col)=>`<div class="mg-run-c" style="border-top:3px solid ${col}"><div class="l">${lb}</div><div class="v">${c}<small> jobs</small></div></div>`;
   return `<div class="mg-run"><div class="mg-run-h">${MONTHS[n.getMonth()]} ${n.getFullYear()}<small>jobs this month</small></div>${BRS.map(b=>cell(b,L.filter(j=>j.branch===b).length,BRANCH_COLORS[b])).join('')}${cell('National',L.length,'#A8C800')}</div>`;
 }
-const MG_DASH=[['kpi','📊 Key metrics'],['overview','📈 Overview'],['opt','👷 Staff optimisation'],['inv','🧾 Work vs invoicing']];
+const MG_DASH=[['kpi','📊 Key metrics'],['needs','📋 Weekly needs'],['overview','📈 Overview'],['opt','👷 Staff optimisation'],['inv','🧾 Work vs invoicing']];
 function mgViewBar(){
   const dash=MG_DASH.some(t=>t[0]===MG.view), last=(()=>{ try{ return localStorage.getItem('aops_dash_tab')||'kpi'; }catch(e){ return 'kpi'; } })();
   let h=`<div class="mg-views"><button class="${dash?'on':''}" onclick="mgSet('view','${last}')">📊 Dashboard</button><button class="${MG.view==='leave'?'on':''}" onclick="mgSet('view','leave')">🏖 Leave &amp; sick</button><button class="${MG.view==='wfm'?'on':''}" onclick="mgSet('view','wfm')">🔗 WorkflowMax check</button><button class="${MG.view==='setup'?'on':''}" onclick="mgSet('view','setup')">⚙ Setup</button><button class="${MG.view==='hs'?'on':''}" onclick="mgSet('view','hs')">🦺 H&amp;S <span class="hc-hs-tag">testing</span></button></div>`;
@@ -3687,6 +3696,98 @@ function mgViewBar(){
   return h;
 }
 
+
+// ── Admin → Dashboard → Weekly needs (v129): per branch for a Mon–Fri week — crew needed vs available each day,
+// jobs that need something, and a value-vs-days schedule check for the next 6 weeks. Same rules as the Friday
+// email (wfm.gs needsRun_). Read-only. "Copy" puts a branch's section on the clipboard to paste into an email.
+const ND={HI:60, LO:15, LO_MIN:5000};
+let NW={off:null, br:'All'};
+function nwSet(k,v){ if(k==='off') NW.off=(NW.off==null?_nwDefOff():NW.off)+v; else NW[k]=v; renderMgmt(); }
+function _nwDefOff(){ const w=new Date().getDay(); return (w===0||w>=5)?1:0; }   // Fri–Sun → next week
+function _nwRate(){   // true labour rate: WorkflowMax actual base cost ÷ hours on linked jobs, + on-costs
+  let c=0,h=0; S.jobs.forEach(j=>{ const w=j.checklist&&j.checklist.wfm; if(w&&Number(w.actHrs)>0&&Number(w.actCost)>0){ c+=Number(w.actCost); h+=Number(w.actHrs); } });
+  if(h>50) return {r:c/h*_oncost(), basis:`average WorkflowMax pay $${(c/h).toFixed(2)}/h + ${Math.round((_oncost()-1)*100)}% on-costs`};
+  const r=Number(S.cfg.rate)||50; return {r, basis:`$${r}/h (Setup rate)`};
+}
+function _nwData(br,week,week2,R){
+  const today=dsOf(new Date()), horizon=dsOf(addD(new Date(),42)), hpd=Number(S.cfg.hpd)||8;
+  const live=S.jobs.filter(j=>!j._del&&j.branch===br&&!j.done&&!isHold(j)&&j.start&&j.finish&&!['finished','invoiced'].includes(closeoutOf(j)));
+  const crew=(j,d)=>getStaffForDay(j,d).split(',').map(x=>x.trim()).filter(Boolean);
+  const day=d=>{
+    if(isHol(d)||((REGIONAL_HOLIDAYS[br]||{})[d])) return {d,hol:true};
+    const ppl=rosterOn(br,d), avail=ppl.filter(n=>!absenceOf(n,d)); let need=0; const named=new Set();
+    live.forEach(j=>{ if(!jobActiveOnDay(j,d)) return; const c=crew(j,d); need+=Number(j.staff)||c.length; c.forEach(n=>named.add(_nm(n))); });
+    return {d,need,avail:avail.length,gap:need-avail.length,free:avail.filter(n=>!named.has(_nm(n)))};
+  };
+  const w1=week.map(day), w2=week2.map(day), tot=w=>w.filter(x=>!x.hol).reduce((a,x)=>({need:a.need+x.need,avail:a.avail+x.avail}),{need:0,avail:0});
+  const nextWk=live.filter(j=>week.some(d=>jobActiveOnDay(j,d))), issues=[];
+  nextWk.forEach(j=>{
+    const act=week.filter(d=>jobActiveOnDay(j,d)), it=[], need=Number(j.staff)||0;
+    const short=act.filter(d=>{ const c=crew(j,d); return !c.length||(need&&c.length<need); });
+    if(short.length) it.push({t:(short.some(d=>!crew(j,d).length)?'no crew named':'crew short')+' — '+short.map(d=>_fmtD(d).slice(0,3)).join(', '),red:1});
+    const away=[]; act.forEach(d=>crew(j,d).forEach(n=>{ const a=absenceOf(n,d); if(a) away.push(`${n.split(' ')[0]} (${a} ${_fmtD(d).slice(0,3)})`); }));
+    if(away.length) it.push({t:'named but away: '+away.slice(0,4).join(', ')+(away.length>4?'…':''),red:1});
+    if(!need) it.push({t:'no crew number set'});
+    if(!Number(j.val)) it.push({t:'no value'});
+    if(!(j.checklist&&String(j.checklist.manager||'').trim())) it.push({t:'no job manager'});
+    if(!wfmOf(j)) it.push({t:'not linked to WorkflowMax'});
+    if(it.length) issues.push({j,first:act[0],it});
+  });
+  issues.sort((a,b)=>a.first.localeCompare(b.first));
+  const dbl=findClashes(week[0],week[4],br).filter(c=>c.status==='open'||c.status==='over');
+  const checks=[];
+  live.filter(j=>j.finish>=today&&j.start<=horizon).forEach(j=>{
+    const act=_jobWorkDays(j); if(!act.length) return;
+    const cd=act.reduce((a,d)=>a+(Number(j.staff)||crew(j,d).length),0), v=Number(j.val)||0, cost=cd*hpd*R.r, pct=v?cost/v*100:null, why=[], dur=Number(j.dur)||0;
+    if(pct!=null&&pct>ND.HI&&cd>=2) why.push('too many days / crew for the value');
+    if(pct!=null&&pct<ND.LO&&v>=ND.LO_MIN&&cd>0) why.push('looks short of days / crew for the value');
+    if(dur&&act.length>=dur*2&&act.length-dur>=2) why.push(`dated ${act.length} days, Duration says ${dur}`);
+    if(dur&&act.length*2<=dur&&dur-act.length>=2) why.push(`dated ${act.length} day${act.length>1?'s':''}, Duration says ${dur}`);
+    if(why.length) checks.push({j,days:act.length,crew:Math.round(cd/act.length*10)/10,cost,pct,why});
+  });
+  checks.sort((a,b)=>(b.pct||0)-(a.pct||0));
+  return {w1,w2,t1:tot(w1),t2:tot(w2),nextWk,issues,dbl,checks};
+}
+function renderMgmtNeeds(el){
+  const off=NW.off==null?_nwDefOff():NW.off, now=new Date(), mon=addD(now,((8-now.getDay())%7||7)-7+off*7);
+  const week=[0,1,2,3,4].map(i=>dsOf(addD(mon,i))), week2=[7,8,9,10,11].map(i=>dsOf(addD(mon,i)));
+  const brs=NW.br==='All'?MG_BR:[NW.br], R=_nwRate(), $=v=>'$'+Math.round(Number(v)||0).toLocaleString('en-NZ');
+  const lbl=off===0?'This week':off===1?'Next week':off===-1?'Last week':(off>0?`In ${off} weeks`:`${-off} weeks ago`);
+  const cell=x=>x.hol?`<td class="nw-c" style="color:#888">holiday</td>`:`<td class="nw-c ${x.gap>0?'nw-short':x.gap<-1?'nw-spare':''}">${x.need} / ${x.avail}<small>${x.gap>0?x.gap+' short':x.gap<0?(-x.gap)+' spare':'even'}</small></td>`;
+  let h=mgViewBar()+`<div class="mg-head"><h2>Weekly needs</h2><span class="mg-sub">${lbl} · ${_fmtD(week[0])} – ${_fmtD(week[4])}</span>
+    <div style="margin-left:auto;display:flex;gap:6px;align-items:center"><button class="btn btn-ghost" onclick="nwSet('off',-1)">◀</button><button class="btn btn-ghost" onclick="NW.off=null;renderMgmt()">This / next week</button><button class="btn btn-ghost" onclick="nwSet('off',1)">▶</button>
+    <div class="tr-seg">${['All'].concat(MG_BR).map(b=>`<button class="${NW.br===b?'on':''}" onclick="nwSet('br','${b}')">${b}</button>`).join('')}</div></div></div>`;
+  brs.forEach(b=>{
+    const o=_nwData(b,week,week2,R), v1=o.nextWk.reduce((a,j)=>a+(Number(j.val)||0),0);
+    h+=`<div class="nw-br" id="nw-${b}"><div class="nw-bh"><h3>${b}</h3><span><b>${o.nextWk.length}</b> jobs · <b>${$(v1)}</b> work value · <b>${o.t1.need}</b> crew-days needed vs <b>${o.t1.avail}</b> available${o.t1.need>o.t1.avail?` · <b style="color:#EF4444">${o.t1.need-o.t1.avail} crew-days short — labour hire or borrow</b>`:''}</span>
+      <button class="btn btn-ghost" style="margin-left:auto;font-size:11px" onclick="nwCopy('${b}')" title="Copy this branch's section to paste into an email">📋 Copy for email</button></div>
+      <div class="nw-sec">1. Crew needed / available</div>
+      <table class="nw-t"><tr><th></th>${week.map(d=>`<th>${_fmtD(d)}</th>`).join('')}<th>Week</th></tr>
+      <tr><td><b>${lbl}</b></td>${o.w1.map(cell).join('')}<td class="nw-c"><b>${o.t1.need} / ${o.t1.avail}</b></td></tr>
+      <tr style="opacity:.7"><td>Week after</td>${o.w2.map(cell).join('')}<td class="nw-c">${o.t2.need} / ${o.t2.avail}</td></tr></table>
+      <div class="nw-note">Needed = each job's crew number (or the people named) on the days it runs. Available = ${b} roster that day less leave, sick &amp; training, plus anyone seconded in.${o.w1.some(x=>!x.hol&&x.free.length)?' <b>Not on a job yet:</b> '+o.w1.filter(x=>!x.hol&&x.free.length).map(x=>_fmtD(x.d).slice(0,3)+' '+x.free.map(n=>_esc(n.split(' ')[0])).join(', ')).join(' · '):''}</div>
+      <div class="nw-sec">2. Jobs that need something (${o.issues.length})</div>
+      ${o.issues.length?`<table class="nw-t nw-l"><tr><th>Job</th><th>On</th><th>Manager</th><th>Needs</th></tr>${o.issues.map(x=>`<tr onclick="editJob('${x.j.id}')"><td><b>${_esc(x.j.jobno||'')}</b> ${_esc(x.j.site||'')}</td><td style="white-space:nowrap">${_fmtD(x.first)}</td><td>${_esc((x.j.checklist&&x.j.checklist.manager)||'—')}</td><td>${x.it.map(i=>`<span style="${i.red?'color:#EF4444':''}">${_esc(i.t)}</span>`).join('<br>')}</td></tr>`).join('')}</table>`:'<div class="nw-ok">Nothing missing ✓</div>'}
+      ${o.dbl.length?`<div class="nw-note" style="color:#EF4444"><b>Booked on two jobs the same day:</b> ${o.dbl.map(c=>`${_esc(c.name)} — ${_fmtD(c.d).slice(0,3)} ${c.jobs.map(j=>_esc(j.jobno)).join(' + ')}`).join(' · ')}</div>`:''}
+      <div class="nw-sec">3. Schedule check — days &amp; crew vs value, next 6 weeks (${o.checks.length})</div>
+      ${o.checks.length?`<table class="nw-t nw-l"><tr><th>Job</th><th>Dates</th><th style="text-align:right">Value</th><th>Days × crew</th><th style="text-align:right">Est. labour</th><th>Labour %</th><th>Check</th></tr>${o.checks.map(c=>`<tr onclick="editJob('${c.j.id}')"><td><b>${_esc(c.j.jobno||'')}</b> ${_esc(c.j.site||'')}${c.j.jclass?` <span style="color:#888">(${_esc(c.j.jclass)})</span>`:''}</td><td style="white-space:nowrap">${_fmtD(c.j.start)}${c.j.finish!==c.j.start?' – '+_fmtD(c.j.finish):''}</td><td style="text-align:right">${$(c.j.val)}</td><td class="nw-c">${c.days} × ${c.crew}</td><td style="text-align:right">${$(c.cost)}</td><td class="nw-c" style="font-weight:700;color:${c.pct>ND.HI?'#EF4444':c.pct!=null&&c.pct<ND.LO?'#F59E0B':'inherit'}">${c.pct==null?'—':Math.round(c.pct)+'%'}</td><td>${_esc(c.why.join('; '))}</td></tr>`).join('')}</table>
+      <div class="nw-note">Target labour is ${Number(S.cfg.pmin)||30}–${Number(S.cfg.pmax)||35}% of value. Est. labour = days × crew × ${Number(S.cfg.hpd)||8} h × ${_esc(R.basis)} = $${R.r.toFixed(2)}/h. Red = over ${ND.HI}% (check dates, crew number or value) · amber = under ${ND.LO}% on jobs over $${ND.LO_MIN.toLocaleString()} (check it isn't short of time). Click a job to open it.</div>`:'<div class="nw-ok">All scheduled jobs look in line with their value ✓</div>'}
+    </div>`;
+  });
+  el.innerHTML=h;
+}
+function nwCopy(b){
+  const src=document.getElementById('nw-'+b); if(!src) return;
+  const c=src.cloneNode(true); c.querySelectorAll('button').forEach(x=>x.remove());
+  const css='font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#222';
+  let html=c.innerHTML.replace(/class="nw-t[^"]*"/g,'style="border-collapse:collapse;margin:4px 0"').replace(/<th>/g,'<th style="background:#2B2D2F;color:#fff;padding:4px 8px;text-align:left">').replace(/<th style="/g,'<th style="background:#2B2D2F;color:#fff;padding:4px 8px;')
+    .replace(/<td class="nw-c nw-short"/g,'<td style="background:#FDE2E4;color:#B00020;font-weight:bold;text-align:center;padding:4px 8px"').replace(/<td class="nw-c nw-spare"/g,'<td style="background:#EEF6D6;text-align:center;padding:4px 8px"').replace(/<td class="nw-c[^"]*"( style=")?/g,(m,a)=>'<td style="text-align:center;padding:4px 8px;'+(a?'':'"'))
+    .replace(/<td(?=[ >])(?![^>]*style)/g,'<td style="padding:4px 8px;border-bottom:1px solid #e6e6e6;vertical-align:top"').replace(/class="nw-sec"/g,'style="font-weight:bold;font-size:15px;margin:14px 0 4px"').replace(/class="nw-note"/g,'style="font-size:12px;color:#666;margin:4px 0"').replace(/class="nw-ok"/g,'style="color:#4A7A00"').replace(/<small>/g,'<br><small>').replace(/class="[^"]*"/g,'').replace(/onclick="[^"]*"/g,'');
+  html=`<div style="${css}"><p>Hi team,</p><p>Here is what <b>${b}</b> needs for the week, from the Operations Schedule.</p>${html}</div>`;
+  const plain=src.innerText;
+  try{ navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]).then(()=>toast(b+' needs copied — paste into an email'),()=>{ navigator.clipboard.writeText(plain); toast(b+' copied as text'); }); }
+  catch(e){ try{ navigator.clipboard.writeText(plain); toast(b+' copied as text'); }catch(x){ toast('Copy not available here','err'); } }
+}
 // ── Admin → Work vs invoicing: schedule jobs (finished / not complete) against WorkflowMax invoices for a month.
 // Invoices come from the WFM_Invoices sheet (WorkflowMax import v7+), matched to schedule jobs by WorkflowMax job
 // UUID, then job number. Values ex GST. Read-only — nothing here changes the schedule.
@@ -4479,6 +4580,7 @@ function renderMgmt(){
   if(MG.view==='leave'){ renderMgmtLeave(el); return; }
   if(MG.view==='wfm'){ renderMgmtWfm(el); return; }
   if(MG.view==='kpi'){ renderMgmtKpi(el); return; }
+  if(MG.view==='needs'){ renderMgmtNeeds(el); return; }
   const now=new Date(), today=dsOf(now), br=MG.br, brs=br==='All'?MG_BR:[br];
   const rate=Number(S.cfg.rate)||0, hpd=Number(S.cfg.hpd)||8, pmin=Number(S.cfg.pmin)||30, pmax=Number(S.cfg.pmax)||35;
   const months=[...Array(12)].map((_,i)=>{ const d=new Date(now.getFullYear(),now.getMonth()+MG.off+i,1); return [d.getFullYear(),d.getMonth()]; });
