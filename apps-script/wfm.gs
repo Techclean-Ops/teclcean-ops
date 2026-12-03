@@ -506,6 +506,7 @@ function wfmClass_(v) {
 /** Main entry — run by the 5-minute trigger. */
 function wfmImport() {
   const r = wfmRun_(false);
+  try { wfmQuotedHours(8, 20000); } catch (e) { wfmLog_('Quoted hours: ' + e.message); }   // a few jobs each run → new jobs get their hours within minutes
   try { const pr = wfmProps_(), last = Number(pr.getProperty('WFM_JOBS_LIST') || 0);
         if (Date.now() - last > 6 * 3600000) { wfmJobsList(); pr.setProperty('WFM_JOBS_LIST', String(Date.now())); } }
   catch (e) { wfmLog_('Jobs list: ' + e.message); }
@@ -1381,6 +1382,50 @@ function wfmJobActuals() {
   } finally { lock.releaseLock(); }
 }
 
+/** Quoted hours (v9): total estimated time on the WorkflowMax job's tasks (from the accepted quote) → the schedule's
+ *  "WFM Hours" field. Fills it when empty, or when it still holds what this import put there last time (ck.wfm.qHrs) —
+ *  hours typed in by hand are never overwritten. Read-only on WorkflowMax. Live jobs first, least recently checked first.
+ *  wfmQuotedHours()            → every linked job (run by hand / nightly; stops at the time limit and carries on next run)
+ *  wfmQuotedHours(8, 20000)    → a few jobs (the 5-minute import) */
+function wfmQuotedHours(maxJobs, budgetMs) {
+  const t0 = Date.now(), budget = budgetMs || 240000, cache = CacheService.getScriptCache();
+  const ss = SpreadsheetApp.openById(SHEET_ID); let book = wfmReadBook_(ss);
+  const today = Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd'), cut = Utilities.formatDate(new Date(Date.now() - 60 * 86400000), WFM.TZ, 'yyyy-MM-dd');
+  const todo = [];
+  WFM.BRANCHES.forEach(b => Object.keys(book[b].byWfm).forEach(u => { const r = book[b].rows[book[b].byWfm[u]];
+    if (String(r[14]) === 'Y' || String(r[9] || r[8] || '') < cut) return;
+    if (cache.get('wfm_qh_' + u)) return;
+    let ck = {}; try { ck = JSON.parse(r[17] || '{}'); } catch (e) {}
+    const w = ck.wfm || {}, cur = Number(r[5]) || 0;
+    if (cur && cur !== Number(w.qHrs)) return;                               // typed in by hand → leave it
+    todo.push({u: u, live: String(r[13]) !== 'Y', at: w.qAt || ''}); }));
+  todo.sort((a, b) => (b.live - a.live) || a.at.localeCompare(b.at));
+  const found = {}; let looked = 0;
+  for (const t of todo) {
+    if ((maxJobs && looked >= maxJobs) || Date.now() - t0 > budget) break;
+    let j; try { const r = wfmGet_('jobs/' + t.u + '?includes=tasks'); j = (r && (r.data || r)) || {}; } catch (e) { if (/rate-limited|429/.test(e.message)) break; continue; }
+    looked++;
+    const mins = (j.tasks || []).reduce((a, k) => a + (Number(k.estimatedMinutes) || 0), 0);
+    found[t.u] = Math.round(mins / 60 * 10) / 10;
+    try { cache.put('wfm_qh_' + t.u, '1', 6 * 3600); } catch (e) {}
+  }
+  if (!Object.keys(found).length) return 0;
+  const lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) { wfmLog_('Quoted hours: sheet busy — next run'); return 0; }
+  try {
+    book = wfmReadBook_(ss); let n = 0, changed = false;
+    WFM.BRANCHES.forEach(b => Object.keys(found).forEach(u => { const i = book[b].byWfm[u]; if (i == null) return; const r = book[b].rows[i];
+      let ck = {}; try { ck = JSON.parse(r[17] || '{}'); } catch (e) {}
+      const w = ck.wfm || {}, cur = Number(r[5]) || 0, q = found[u];
+      if (cur && cur !== Number(w.qHrs)) return;                             // edited by hand since we looked
+      w.qAt = new Date().toISOString();
+      if (q > 0 && cur !== q) { r[5] = q; w.qHrs = q; n++; r[20] = new Date().toISOString(); }
+      ck.wfm = w; r[17] = JSON.stringify(ck); changed = true; }));
+    if (changed) wfmWriteBook_(ss, book);
+    if (n || !maxJobs) wfmLog_('Quoted hours: ' + Object.keys(found).length + ' WorkflowMax jobs checked, ' + n + ' schedule jobs filled' + (todo.length > Object.keys(found).length ? ' (' + (todo.length - Object.keys(found).length) + ' left for the next run)' : ''));
+    return n;
+  } finally { lock.releaseLock(); }
+}
+
 /** Adds only the 4am job-actual-hours trigger (leaves the import triggers alone). Run once. */
 function wfmInstallActualsTrigger() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'wfmJobActuals').forEach(t => ScriptApp.deleteTrigger(t));
@@ -1396,6 +1441,7 @@ function wfmDaily() {
         wfmLog_('Daily full check: ' + (r.closed || []).length + ' closed, ' + (r.added || []).length + ' added' + (r.stopped ? ' — STOPPED: ' + r.stopped.join('; ') : '')); }
   catch (e) { _wfmSinceDays = 0; wfmLog_('Daily full check: ' + e.message); }
   try { wfmMonthly(); } catch (e) {} try { wfmFillCrew(); } catch (e) {}
+  try { wfmQuotedHours(0, 120000); } catch (e) { wfmLog_('Quoted hours: ' + e.message); }
   try { if (wfmProps_().getProperty('WFM_BACKFILL_NEXT') !== 'done') wfmMonthlyBackfill(); } catch (e) {}   // one piece of history a night until done
 }
 
