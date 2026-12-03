@@ -1070,6 +1070,8 @@ function wfmMonthlyBackfill() {
   wfmLog_('Monthly history: ' + next + ' → ' + Utilities.formatDate(to, WFM.TZ, 'yyyy-MM') + (done ? ' — all history in' : ' — next ' + nk));
   return done ? 'done' : 'next ' + nk;
 }
+/** Re-totals the last 12 months from the start (e.g. after the cost method changed); then run wfmMonthlyBackfill until done (nightly also continues). */
+function wfmMonthlyRedo() { wfmProps_().setProperty('WFM_BACKFILL_NEXT', '2025-12'); CacheService.getScriptCache().remove('wfm_rates'); return wfmMonthlyBackfill(); }
 /** Logs one raw invoice and one raw timesheet so the field names can be checked. */
 function wfmMonthlyTest() {
   const d = Utilities.formatDate(new Date(Date.now() - 45 * 86400000), WFM.TZ, 'yyyy-MM-dd');
