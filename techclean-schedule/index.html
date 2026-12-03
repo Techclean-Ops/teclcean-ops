@@ -1706,6 +1706,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 
 
+
 </head>
 <body>
 <script>try{ if(localStorage.getItem('aops_theme')==='light') document.body.classList.add('light'); }catch(e){}</script>
@@ -2036,6 +2037,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
           <div class="field"><label>Target Min %</label><input type="number" id="set-pmin" value="30" onchange="saveSettings()"></div>
           <div class="field"><label>Target Max %</label><input type="number" id="set-pmax" value="35" onchange="saveSettings()"></div>
           <div class="field"><label>Hours per Day</label><input type="number" id="set-hpd" value="8" onchange="saveSettings()"></div>
+          <div class="field" title="Admin only, this device only. Must match the WFM_PUSH_KEY Script Property — without it the schedule can't change anything in WorkflowMax."><label>WorkflowMax date push key</label><input type="password" id="set-pushkey" autocomplete="off" placeholder="${(()=>{try{return localStorage.getItem('aops_wfm_push_key')?'•••• saved on this device':'not set'}catch(e){return ''}})()}" onchange="try{ if(this.value) localStorage.setItem('aops_wfm_push_key',this.value); else localStorage.removeItem('aops_wfm_push_key'); }catch(e){} this.value=''; toast('Push key saved on this device');"></div>
           <div class="field" title="Added to each person's WorkflowMax base pay rate to give true labour cost: KiwiSaver 3.5%, ACC work + Working Safer levies, and paid leave / public holidays / sick days spread over the hours actually worked (≈36 of 260 paid days)."><label>On-costs on pay rate (%)</label><input type="number" id="set-oncost" value="22" onchange="saveSettings()"></div>
         </div>
       </div>
@@ -4682,6 +4684,29 @@ function _oncost(){ return 1+((S.cfg&&S.cfg.oncost!=null?Number(S.cfg.oncost):22
 function labCost(cost,hrs){ cost=Number(cost)||0; return cost>0?cost*_oncost():(Number(hrs)||0)*(Number(S.cfg&&S.cfg.rate)||0); }
 function labBasis(){ return `timesheet hours × each person's pay rate + ${Math.round((_oncost()-1)*100)}% on-costs`; }
 function _actCost(j){ const w=j&&j.checklist&&j.checklist.wfm; if(!w||w.actHrs==null) return null; return labCost(w.actCost,w.actHrs); }
+// Admin only: send a linked job's schedule dates (first and last day) to WorkflowMax. The server checks the push key,
+// changes only start/due, verifies nothing else changed (and undoes if it did), and logs it (WFM_Pushes sheet).
+async function wfmPushDatesUI(id){
+  const j=S.jobs.find(x=>x.id===id), w=j&&wfmOf(j);
+  if(!j||!w||!w.uuid) return toast('This job is not linked to WorkflowMax');
+  if(!checkAdminSession()) return toast('Admin only');
+  const fs=document.getElementById('f-start').value, ff=document.getElementById('f-finish').value;
+  if(fs!==j.start||ff!==j.finish) return toast('Save the job first, then send its dates');
+  let key=''; try{ key=localStorage.getItem('aops_wfm_push_key')||''; }catch(e){}
+  if(!key) return toast('Add the WorkflowMax date push key in Admin → Setup on this device first');
+  if(!S.gsUrl) return toast('Not connected to the server');
+  const from=(w.wfmStart||w.start||'?')+' → '+(w.wfmFinish||w.finish||'?');
+  if(!confirm(`Send these dates to WorkflowMax?\n\n${j.jobno||''} ${j.site||''}\nWorkflowMax now: ${from}\nNew start: ${j.start}   New due: ${j.finish}\n\nOnly the start and due date change in WorkflowMax. This is logged.`)) return;
+  toast('Sending dates to WorkflowMax…');
+  try{
+    const res=await fetch(S.gsUrl,{method:'POST',body:JSON.stringify({action:'wfmPushDates',key,uuid:w.uuid,jobno:j.jobno||'',start:j.start,finish:j.finish,who:'Admin · '+(navigator.platform||'device')})});
+    const r=await res.json();
+    if(r.ok){ const c=j.checklist=j.checklist||{}; c.wfm=Object.assign({},c.wfm||{}, {start:j.start,finish:j.finish,wfmStart:j.start,wfmFinish:j.finish}); if(c.wfm.flag==='wfmdiff') delete c.wfm.flag;
+      save(); renderAll(); try{ editJob(j.id); }catch(e){}
+      toast(r.unchanged?'WorkflowMax already has these dates ✓':`📤 WorkflowMax updated: ${_fmtD(r.start)} – ${_fmtD(r.finish)} ✓`); }
+    else toast('⚠ '+(r.error||'WorkflowMax did not accept the change'),'err');
+  }catch(e){ toast('⚠ Could not reach the server: '+e.message,'err'); }
+}
 function renderOpt(){
   try{ renderOptTrend(); }catch(e){ console.error(e); }
   const {rate,pmin,pmax,hpd}=S.cfg;
@@ -4919,7 +4944,7 @@ function editJob(id){
   document.getElementById('f-class').value=classKey(j);
   {const w=document.getElementById('f-wknd'); if(w) w.value=j.workSat&&j.workSun?'both':j.workSat?'sat':j.workSun?'sun':'none';}
   {const w=wfmOf(j), el=document.getElementById('f-wfm-note');
-   if(el){ if(w){ el.style.display=''; el.innerHTML=`<div class="wfm-note">🔗 <b>Linked to WorkflowMax</b> (${_esc(w.status||'')}). Job no, site, client, value and class update automatically; dates follow WorkflowMax until someone changes them here, then the schedule's dates are kept. Crew, assessor, contact and everything else are set here.${w.flag==='dates'?`<br><b style="color:#FCD34D">📅 Dates changed in WorkflowMax</b> — was ${_esc(w.oldStart)} → ${_esc(w.oldFinish)}. Check the crew, then Save to clear this.`:''}${w.flag==='wfmdiff'?`<br><b style="color:#FCD34D">📅 WorkflowMax dates differ</b> — WorkflowMax has ${_esc(w.wfmStart||'?')} → ${_esc(w.wfmFinish||'?')}. The schedule's dates are kept; change them here if WorkflowMax is right, then Save to clear this.`:''}${w.flag==='new'?'<br><b style="color:#8AB4F8">📥 New from WorkflowMax</b> — add the crew and any missing details, then Save.':''}${wfmNeedsClass(j)==='restoration'?'<br><b style="color:#43A047">🧪 Restoration / Other in WorkflowMax</b> — set the Class above to <b>Meth</b>, <b>Mould</b> or <b>Needle sweep</b>.':''}${wfmNeedsClass(j)==='testing'?'<br><b style="color:#43A047">🧪 Asbestos / Mould Testing in WorkflowMax</b> — set the right Class above, then Save.':''}${w.flag==='dupaddr'?`<br><b style="color:#FFB74D">⚠ Possible duplicate</b> — same address as ${_esc(w.dupOf||'')} ${_esc(w.dupSite||'')}. If it's the same job, delete the extra one; if not, add the crew and Save.`:''}</div>`; } else { el.style.display='none'; el.innerHTML=''; } }}
+   if(el){ if(w){ el.style.display=''; el.innerHTML=`<div class="wfm-note">${w.uuid&&checkAdminSession()?`<button type="button" class="btn btn-ghost" style="float:right;margin:0 0 6px 10px;font-size:11px" onclick="wfmPushDatesUI('${j.id}')" title="Admin only: sets this job's start and due date in WorkflowMax to the schedule's dates. Nothing else in WorkflowMax changes.">📤 Send dates to WorkflowMax</button>`:''}🔗 <b>Linked to WorkflowMax</b> (${_esc(w.status||'')}). Job no, site, client, value and class update automatically; dates follow WorkflowMax until someone changes them here, then the schedule's dates are kept. Crew, assessor, contact and everything else are set here.${w.flag==='dates'?`<br><b style="color:#FCD34D">📅 Dates changed in WorkflowMax</b> — was ${_esc(w.oldStart)} → ${_esc(w.oldFinish)}. Check the crew, then Save to clear this.`:''}${w.flag==='wfmdiff'?`<br><b style="color:#FCD34D">📅 WorkflowMax dates differ</b> — WorkflowMax has ${_esc(w.wfmStart||'?')} → ${_esc(w.wfmFinish||'?')}. The schedule's dates are kept; change them here if WorkflowMax is right, then Save to clear this.`:''}${w.flag==='new'?'<br><b style="color:#8AB4F8">📥 New from WorkflowMax</b> — add the crew and any missing details, then Save.':''}${wfmNeedsClass(j)==='restoration'?'<br><b style="color:#43A047">🧪 Restoration / Other in WorkflowMax</b> — set the Class above to <b>Meth</b>, <b>Mould</b> or <b>Needle sweep</b>.':''}${wfmNeedsClass(j)==='testing'?'<br><b style="color:#43A047">🧪 Asbestos / Mould Testing in WorkflowMax</b> — set the right Class above, then Save.':''}${w.flag==='dupaddr'?`<br><b style="color:#FFB74D">⚠ Possible duplicate</b> — same address as ${_esc(w.dupOf||'')} ${_esc(w.dupSite||'')}. If it's the same job, delete the extra one; if not, add the crew and Save.`:''}</div>`; } else { el.style.display='none'; el.innerHTML=''; } }}
   {const c=j.checklist||{}; document.getElementById('f-away').checked=!!c.away; document.getElementById('f-away-note').value=c.awayNote||''; claimRowsFill(c.claims||{}, (c.wfm&&c.wfm.claims)||null, j);}
   {const c=j.checklist||{}; document.getElementById('f-scope').value=c.scope||''; document.getElementById('f-contract').value=c.contact||c.contract||'';
    document.getElementById('f-closeout').value=closeoutOf(j);
