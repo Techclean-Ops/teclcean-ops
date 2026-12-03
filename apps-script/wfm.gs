@@ -1724,6 +1724,10 @@ function needsRun_(mode) {
     });
   });
 
+  // two WorkflowMax jobs at one address often share one crew → a job with nobody named is covered by a same-address job with crew
+  const addr = j => String(j.site || '').toLowerCase().split(/\s+-\s+|,/)[0].replace(/[^a-z0-9]/g, '');
+  const coverOf = (j, d) => { const a = addr(j), dup = (j.ck.wfm || {}).dupOf || '';
+    return jobs[j.branch].find(o => o !== j && !o.hold && o.start && ((a && addr(o) === a) || (dup && o.no === dup)) && needsActive_(o, d) && needsCrew_(o, d).length) || null; };
   const out = {}, summary = {rate: R.basis, week: week[0] + ' to ' + week[4], branches: {}};
   NEEDS.BRANCHES.forEach(b => {
     const live = jobs[b].filter(j => !j.hold && j.start);
@@ -1732,7 +1736,7 @@ function needsRun_(mode) {
       if (needsHol_(d, b)) return {d: d, hol: true};
       const ppl = rosterOn(b, d), avail = ppl.filter(n => !awayOf(n, d)), off = ppl.length - avail.length;
       let need = 0; const named = {}, onJobs = {};
-      live.forEach(j => { if (!needsActive_(j, d)) return; const c = needsCrew_(j, d); need += c.length || j.staff;
+      live.forEach(j => { if (!needsActive_(j, d)) return; const c = needsCrew_(j, d); need += c.length || (coverOf(j, d) ? 0 : j.staff);
         c.forEach(n => { const k = needsNm_(n); named[k] = 1; (onJobs[k] = onJobs[k] || []).push(j.no); }); });
       const free = avail.filter(n => !named[needsNm_(n)]);
       return {d: d, need: need, avail: avail.length, off: off, gap: need - avail.length, free: free, dbl: Object.keys(onJobs).filter(k => onJobs[k].length > 1).map(k => ({k: k, jobs: onJobs[k]}))};
@@ -1745,7 +1749,7 @@ function needsRun_(mode) {
     const issues = [];
     nextWk.forEach(j => {
       const act = week.filter(d => needsActive_(j, d)), it = [];
-      const none = act.filter(d => !needsCrew_(j, d).length);   // not resourced = nobody named that day
+      const none = act.filter(d => !needsCrew_(j, d).length && !coverOf(j, d));   // not resourced = nobody named that day
       if (none.length) it.push('no crew named — ' + none.map(d => needsNice_(d).slice(0, 3)).join(', '));
       const onLeave = []; act.forEach(d => needsCrew_(j, d).forEach(n => { const a = awayOf(n, d); if (a) onLeave.push(n + ' (' + a + ' ' + needsNice_(d).slice(0, 3) + ')'); }));
       if (onLeave.length) it.push('named but away: ' + onLeave.slice(0, 4).join(', ') + (onLeave.length > 4 ? '…' : ''));
