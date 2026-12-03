@@ -1559,3 +1559,229 @@ function wfmAllowDrive() {
   ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, ['https://www.googleapis.com/auth/drive']);
   Logger.log('Drive permission OK — backups can run. Folder: ' + (DriveApp.getFoldersByName(WFM.BACKUP_FOLDER).hasNext() ? WFM.BACKUP_FOLDER + ' (exists)' : WFM.BACKUP_FOLDER + ' (created on the first backup)'));
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// WEEKLY NEEDS EMAIL (v9) — Fridays 1pm, one email per branch for NEXT week (Mon–Fri).
+// Read-only: reads the schedule sheets, changes nothing.
+//   1. Crew: people needed vs people available each day (roster − leave/training ± secondments) → short / spare.
+//   2. Jobs next week that need something: crew short, no crew number, no value, no job manager,
+//      not linked to WorkflowMax, a named person on leave that day, a person booked on two jobs.
+//   3. Schedule check (next 6 weeks): jobs whose days × crew don't fit the value —
+//      estimated labour over NEEDS.HI % of value (too many days / crew, e.g. 5 days for $1,500),
+//      under NEEDS.LO % on jobs over $5k (looks short), or dated much longer / shorter than its Duration.
+//      Estimated labour = active days × crew × 8 h × average WorkflowMax pay rate × (1 + 22% on-costs).
+// Who gets it: the branch's Managers (Setup → Job lists → Managers, matched to Manager / supervisor emails)
+//   + Script Property NEEDS_EMAILS (every branch — e.g. GM) + NEEDS_EMAILS_AUCKLAND / _WELLINGTON / _CHRISTCHURCH.
+//   If NEEDS_EMAILS is not set, ALERT_EMAILS is used.
+// Setup (once): run installNeedsWeekly.  needsWeeklyDry = log only.  needsWeeklyTest = all 3 branches to NEEDS_EMAILS only.
+// ═════════════════════════════════════════════════════════════════════════════
+const NEEDS = { HI: 60, LO: 15, LO_MIN_VALUE: 5000, HPD: 8, ONCOST: 22, AHEAD_DAYS: 42, BRANCHES: ['Auckland', 'Wellington', 'Christchurch'] };
+const NEEDS_HOL = {'2026-01-01':1,'2026-01-02':1,'2026-02-06':1,'2026-04-03':1,'2026-04-06':1,'2026-04-25':1,'2026-04-27':1,'2026-06-01':1,'2026-07-10':1,'2026-10-26':1,'2026-12-25':1,'2026-12-26':1,'2026-12-28':1,
+  '2027-01-01':1,'2027-01-02':1,'2027-01-04':1,'2027-02-06':1,'2027-02-08':1,'2027-03-26':1,'2027-03-29':1,'2027-04-25':1,'2027-04-26':1,'2027-06-07':1,'2027-06-25':1,'2027-10-25':1,'2027-12-25':1,'2027-12-26':1,'2027-12-27':1,'2027-12-28':1};
+const NEEDS_HOL_REG = { Auckland: {'2026-01-26':1,'2027-02-01':1}, Wellington: {'2026-01-19':1,'2027-01-25':1}, Christchurch: {'2026-11-13':1,'2027-11-12':1} };
+
+function installNeedsWeekly() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'needsWeekly').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('needsWeekly').timeBased().onWeekDay(ScriptApp.WeekDay.FRIDAY).atHour(13).inTimezone('Pacific/Auckland').create();
+  Logger.log('Weekly needs email set: Fridays about 1pm (covers the following Mon–Fri)');
+}
+function needsWeekly() { return needsRun_('send'); }
+function needsWeeklyTest() { const r = needsRun_('test'); Logger.log(JSON.stringify(r.summary, null, 2)); return r.summary; }
+function needsWeeklyDry() { const r = needsRun_('dry'); Logger.log(JSON.stringify(r.summary, null, 2)); return r.summary; }
+
+function needsDs_(dt) { return Utilities.formatDate(dt, 'UTC', 'yyyy-MM-dd'); }
+function needsD_(s) { return new Date(s + 'T00:00:00Z'); }
+function needsAdd_(s, n) { return needsDs_(new Date(needsD_(s).getTime() + n * 86400000)); }
+function needsDow_(s) { return needsD_(s).getUTCDay(); }   // 0 Sun … 6 Sat
+function needsHol_(s, br) { return !!(NEEDS_HOL[s] || (NEEDS_HOL_REG[br] || {})[s]); }
+function needsNice_(s) { return Utilities.formatDate(new Date(s + 'T12:00:00Z'), 'UTC', 'EEE d MMM'); }
+function needsMoney_(v) { return '$' + Math.round(Number(v) || 0).toLocaleString('en-NZ'); }
+function needsEsc_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function needsNm_(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+
+/** Same rules as the app (jobActiveOnDay): day overrides, holidays, weekends, split / alternate-day patterns. */
+function needsActive_(j, d) {
+  if (d < j.start || d > j.finish) return false;
+  const o = j.ov[d];
+  if (o !== undefined) return o !== '__OFF__';
+  if (needsHol_(d, j.branch)) return false;
+  const w = needsDow_(d), end = d === j.start || d === j.finish;
+  if (w === 6 && !j.sat && !end) return false;
+  if (w === 0 && !j.sun && !end) return false;
+  const sp = j.sp || {type: 'full'};
+  if (sp.type === 'split') return (sp.ranges || []).some(r => r.start && r.end && d >= r.start && d <= r.end);
+  if (sp.type === 'alt') {
+    let i = 0; for (let c = j.start; c < d; c = needsAdd_(c, 1)) { const k = needsDow_(c); if (k && k < 6 && !needsHol_(c, j.branch)) i++; }
+    return i % 2 === 0;
+  }
+  return true;
+}
+function needsCrew_(j, d) {
+  const o = j.ov[d];
+  const raw = (o !== undefined && o !== '__OFF__' && String(o).trim() !== '') ? o : j.resource;
+  const seen = {}; return String(raw || '').split(',').map(x => x.trim()).filter(x => x && !seen[needsNm_(x)] && (seen[needsNm_(x)] = 1));
+}
+
+/** Average WorkflowMax pay rate (base, before on-costs). Script Property NEEDS_RATE overrides (an hourly cost incl. on-costs). */
+function needsRate_() {
+  const p = Number(wfmProps_().getProperty('NEEDS_RATE'));
+  if (p > 0) return {rate: p, basis: '$' + p + '/h (NEEDS_RATE)'};
+  try {
+    const r = wfmStaffRates_(), v = Object.keys(r).map(k => r[k]).filter(x => x > 10 && x < 200);
+    if (v.length) { const avg = v.reduce((a, b) => a + b, 0) / v.length, rate = avg * (1 + NEEDS.ONCOST / 100);
+      return {rate: rate, basis: 'average WorkflowMax pay rate $' + avg.toFixed(2) + '/h + ' + NEEDS.ONCOST + '% on-costs = $' + rate.toFixed(2) + '/h'}; }
+  } catch (e) { console.log('Pay rates not read: ' + e.message); }
+  return {rate: 50, basis: '$50/h (WorkflowMax pay rates not available)'};
+}
+
+function needsRun_(mode) {
+  const tz = 'Pacific/Auckland', ss = SpreadsheetApp.openById(SHEET_ID);
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  let mon = today; while (needsDow_(mon) !== 1) mon = needsAdd_(mon, 1);   // next Monday (today if Monday)
+  const week = [0, 1, 2, 3, 4].map(i => needsAdd_(mon, i)), week2 = [7, 8, 9, 10, 11].map(i => needsAdd_(mon, i));
+  const horizon = needsAdd_(today, NEEDS.AHEAD_DAYS);
+  const fmt = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').slice(0, 10);
+  const R = needsRate_(), costOf = (crewDays) => crewDays * NEEDS.HPD * R.rate;
+
+  // roster, absences, secondments, managers
+  const roster = {}; NEEDS.BRANCHES.forEach(b => roster[b] = []);
+  const st = ss.getSheetByName('Staff');
+  if (st) st.getDataRange().getValues().slice(1).forEach(r => { const b = String(r[0] || '').trim(), n = String(r[1] || '').trim();
+    if (roster[b] && n && String(r[2] || '').toLowerCase() !== 'removed' && !roster[b].some(x => needsNm_(x) === needsNm_(n))) roster[b].push(n); });
+  const away = {}, special = {}, mgrEmail = {}; NEEDS.BRANCHES.forEach(b => special[b] = {});
+  const ab = ss.getSheetByName('Absences');
+  if (ab) ab.getDataRange().getValues().slice(1).forEach(r => {
+    const b = String(r[0] || '').trim(), t = String(r[1] || '').trim(), d = absDate_(r[2]); let v = []; try { v = JSON.parse(r[3] || '[]'); } catch (e) {}
+    if (d === '__mgrEmails') { (v || []).forEach(m => { if (m && m.name && m.email) mgrEmail[needsNm_(m.name)] = String(m.email).trim(); }); return; }
+    if (!special[b]) return;
+    if (String(d).indexOf('__') === 0) { special[b][d] = v; return; }
+    if ((t === 'leave' || t === 'training') && Array.isArray(v)) v.forEach(n => { if (typeof n === 'string' && n.trim()) away[d + '|' + needsNm_(n)] = t; });
+  });
+  const sick = {}; NEEDS.BRANCHES.forEach(b => (special[b].__sick || []).forEach(x => sick[needsNm_(x)] = 1));
+  const awayOf = (n, d) => { const t = away[d + '|' + needsNm_(n)]; return t ? (t === 'leave' && sick[needsNm_(d + '|' + n)] ? 'sick' : t) : ''; };
+  const secs = []; NEEDS.BRANCHES.forEach(b => (special[b].__secondments || []).forEach(x => { if (x && x.name) secs.push({name: x.name, start: x.start, end: x.end, to: b}); }));
+  const secOn = (n, d) => secs.find(x => needsNm_(x.name) === needsNm_(n) && d >= x.start && d <= x.end) || null;
+  const rosterOn = (b, d) => { const own = roster[b].filter(n => { const x = secOn(n, d); return !x || x.to === b; });
+    return own.concat(secs.filter(x => x.to === b && d >= x.start && d <= x.end && !own.some(o => needsNm_(o) === needsNm_(x.name))).map(x => x.name)); };
+
+  // jobs
+  const jobs = {}; NEEDS.BRANCHES.forEach(b => {
+    jobs[b] = []; const sh = ss.getSheetByName(b); if (!sh) return;
+    sh.getDataRange().getValues().slice(1).forEach(r => {
+      if (!r[1] || r[13] === 'Y' || r[14] === 'Y') return;
+      let ck = {}, sp = {type: 'full'}, ov = {}; try { ck = JSON.parse(r[17] || '{}'); } catch (e) {} try { sp = JSON.parse(r[18] || '{"type":"full"}'); } catch (e) {} try { ov = JSON.parse(r[19] || '{}'); } catch (e) {}
+      if (ck.closeout === 'finished' || ck.closeout === 'invoiced') return;
+      const j = {branch: b, no: String(r[1] || ''), cls: String(r[2] || ''), site: String(r[3] || ''), val: Number(r[4]) || 0, staff: Number(r[6]) || 0, dur: Number(r[7]) || 0,
+        start: fmt(r[8]), finish: fmt(r[9]) || fmt(r[8]), resource: String(r[10] || ''), sat: r[11] === 'Y', sun: r[12] === 'Y', client: String(r[16] || ''),
+        ck: ck, sp: sp, ov: ov || {}, hold: ck.closeout === 'hold', mgr: String(ck.manager || '').trim(), linked: !!((ck.wfm || {}).uuid) || String(r[0]).indexOf('wfm-') === 0};
+      jobs[b].push(j);
+    });
+  });
+
+  const out = {}, summary = {rate: R.basis, week: week[0] + ' to ' + week[4], branches: {}};
+  NEEDS.BRANCHES.forEach(b => {
+    const live = jobs[b].filter(j => !j.hold && j.start);
+    // 1. crew by day
+    const crewWeek = days => days.map(d => {
+      if (needsHol_(d, b)) return {d: d, hol: true};
+      const ppl = rosterOn(b, d), avail = ppl.filter(n => !awayOf(n, d)), off = ppl.length - avail.length;
+      let need = 0; const named = {}, onJobs = {};
+      live.forEach(j => { if (!needsActive_(j, d)) return; const c = needsCrew_(j, d); need += j.staff || c.length;
+        c.forEach(n => { const k = needsNm_(n); named[k] = 1; (onJobs[k] = onJobs[k] || []).push(j.no); }); });
+      const free = avail.filter(n => !named[needsNm_(n)]);
+      return {d: d, need: need, avail: avail.length, off: off, gap: need - avail.length, free: free, dbl: Object.keys(onJobs).filter(k => onJobs[k].length > 1).map(k => ({k: k, jobs: onJobs[k]}))};
+    });
+    const w1 = crewWeek(week), w2 = crewWeek(week2);
+    const tot = w => w.filter(x => !x.hol).reduce((a, x) => ({need: a.need + x.need, avail: a.avail + x.avail}), {need: 0, avail: 0});
+
+    // 2. jobs next week needing something
+    const nextWk = live.filter(j => week.some(d => needsActive_(j, d)));
+    const issues = [];
+    nextWk.forEach(j => {
+      const act = week.filter(d => needsActive_(j, d)), it = [];
+      const short = act.filter(d => { const c = needsCrew_(j, d); return !c.length || (j.staff && c.length < j.staff); });
+      if (short.length) it.push((short.some(d => !needsCrew_(j, d).length) ? 'no crew named' : 'crew short') + ' — ' + short.map(d => needsNice_(d).slice(0, 3)).join(', '));
+      const onLeave = []; act.forEach(d => needsCrew_(j, d).forEach(n => { const a = awayOf(n, d); if (a) onLeave.push(n + ' (' + a + ' ' + needsNice_(d).slice(0, 3) + ')'); }));
+      if (onLeave.length) it.push('named but away: ' + onLeave.slice(0, 4).join(', ') + (onLeave.length > 4 ? '…' : ''));
+      if (!j.staff) it.push('no crew number set');
+      if (!j.val) it.push('no value');
+      if (!j.mgr) it.push('no job manager');
+      if (!j.linked) it.push('not linked to WorkflowMax');
+      if (it.length) issues.push({j: j, first: act[0], items: it});
+    });
+    issues.sort((x, y) => x.first.localeCompare(y.first));
+    const dbl = {}; w1.forEach(x => (x.dbl || []).forEach(z => { (dbl[z.k] = dbl[z.k] || {name: z.k, days: []}).days.push(needsNice_(x.d).slice(0, 3) + ' ' + z.jobs.join(' + ')); }));
+
+    // 3. schedule check: value vs days
+    const checks = [];
+    live.filter(j => j.finish >= today && j.start <= horizon).forEach(j => {
+      const act = []; for (let d = j.start, n = 0; d <= j.finish && n < 400; d = needsAdd_(d, 1), n++) if (needsActive_(j, d)) act.push(d);
+      if (!act.length) return;
+      const crewDays = act.reduce((a, d) => a + (j.staff || needsCrew_(j, d).length), 0);
+      const cost = costOf(crewDays), pct = j.val ? cost / j.val * 100 : null, why = [];
+      if (pct != null && pct > NEEDS.HI && crewDays >= 2) why.push('too many days / crew for the value');
+      if (pct != null && pct < NEEDS.LO && j.val >= NEEDS.LO_MIN_VALUE && crewDays > 0) why.push('looks short of days / crew for the value');
+      if (j.dur && act.length >= j.dur * 2 && act.length - j.dur >= 2) why.push('dated ' + act.length + ' days, Duration says ' + j.dur);
+      if (j.dur && act.length * 2 <= j.dur && j.dur - act.length >= 2) why.push('dated ' + act.length + ' day' + (act.length > 1 ? 's' : '') + ', Duration says ' + j.dur);
+      if (why.length) checks.push({j: j, days: act.length, crew: Math.round(crewDays / act.length * 10) / 10, crewDays: crewDays, cost: cost, pct: pct, why: why});
+    });
+    checks.sort((x, y) => (y.pct || 0) - (x.pct || 0));
+
+    const t1 = tot(w1), t2 = tot(w2);
+    summary.branches[b] = {jobsNextWeek: nextWk.length, valueNextWeek: Math.round(nextWk.reduce((a, j) => a + j.val, 0)),
+      crewDaysNeeded: t1.need, crewDaysAvailable: t1.avail, shortDays: w1.filter(x => !x.hol && x.gap > 0).map(x => x.d + ' short ' + x.gap),
+      jobsNeedingAttention: issues.map(x => x.j.no + ': ' + x.items.join('; ')), doubleBooked: Object.keys(dbl).map(k => dbl[k].name + ' ' + dbl[k].days.join(', ')),
+      scheduleCheck: checks.map(c => c.j.no + ' ' + needsMoney_(c.j.val) + ' ' + c.days + 'd × ' + c.crew + ' = ' + (c.pct == null ? '—' : Math.round(c.pct) + '%') + ' · ' + c.why.join('; '))};
+    out[b] = {w1: w1, w2: w2, t1: t1, t2: t2, nextWk: nextWk, issues: issues, dbl: dbl, checks: checks};
+  });
+  if (mode === 'dry') return {summary: summary};
+
+  // ── email
+  const props = wfmProps_();
+  const all = String(props.getProperty('NEEDS_EMAILS') || props.getProperty('ALERT_EMAILS') || '').split(/[,;]/).map(x => x.trim()).filter(String);
+  const F = 'font-family:Arial,Helvetica,sans-serif', td = 'padding:4px 8px;border-bottom:1px solid #e6e6e6;' + F + ';font-size:13px;vertical-align:top';
+  const th = td + ';background:#2B2D2F;color:#fff;font-weight:bold;text-align:left';
+  const sent = [];
+  NEEDS.BRANCHES.forEach(b => {
+    const o = out[b];
+    const mgrs = (special[b].__managers || []).map(n => ({name: String(n), email: mgrEmail[needsNm_(n)]})).filter(m => m.email);
+    let to = mgrs.map(m => m.email).concat(all, String(props.getProperty('NEEDS_EMAILS_' + b.toUpperCase()) || '').split(/[,;]/));
+    if (mode === 'test') to = all.length ? all : [props.getProperty('M365_FROM')];
+    to = to.map(x => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i);
+    if (!to.length) { summary.branches[b].sentTo = 'nobody (no managers with emails and no NEEDS_EMAILS)'; return; }
+    const dayRow = x => x.hol ? '<td style="' + td + ';color:#999;text-align:center" colspan="1">holiday</td>' :
+      '<td style="' + td + ';text-align:center;' + (x.gap > 0 ? 'background:#FDE2E4;color:#B00020;font-weight:bold' : x.gap < -1 ? 'background:#EEF6D6' : '') + '">' +
+      x.need + ' / ' + x.avail + '<br><span style="font-size:11px">' + (x.gap > 0 ? x.gap + ' short' : x.gap < 0 ? (-x.gap) + ' spare' : 'even') + '</span></td>';
+    const v1 = o.nextWk.reduce((a, j) => a + j.val, 0);
+    let h = '<div style="' + F + ';max-width:900px">' +
+      '<p style="' + F + '">Hi ' + (mgrs.map(m => m.name.split(' ')[0]).join(' / ') || 'team') + ',</p>' +
+      '<p style="' + F + '">Here is what <b>' + b + '</b> needs for the week of <b>' + needsNice_(week[0]) + '</b>, from the Operations Schedule. Please sort the red items before Monday.</p>' +
+      '<p style="' + F + ';font-size:15px"><b>' + o.nextWk.length + '</b> jobs on next week · <b>' + needsMoney_(v1) + '</b> work value · <b>' + o.t1.need + '</b> crew-days needed vs <b>' + o.t1.avail + '</b> available' +
+      (o.t1.need > o.t1.avail ? ' · <span style="color:#B00020"><b>' + (o.t1.need - o.t1.avail) + ' crew-days short</b> — labour hire or borrow from another branch</span>' : '') + '</p>' +
+      '<h3 style="' + F + ';margin:16px 0 6px">1. Crew needed / available</h3>' +
+      '<table style="border-collapse:collapse"><tr><th style="' + th + '"></th>' + week.map(d => '<th style="' + th + ';text-align:center">' + needsNice_(d) + '</th>').join('') + '<th style="' + th + ';text-align:center">Week</th></tr>' +
+      '<tr><td style="' + td + '"><b>Next week</b></td>' + o.w1.map(dayRow).join('') + '<td style="' + td + ';text-align:center"><b>' + o.t1.need + ' / ' + o.t1.avail + '</b></td></tr>' +
+      '<tr><td style="' + td + ';color:#666">Week after</td>' + o.w2.map(dayRow).join('') + '<td style="' + td + ';text-align:center;color:#666">' + o.t2.need + ' / ' + o.t2.avail + '</td></tr></table>' +
+      '<p style="' + F + ';font-size:12px;color:#666;margin:4px 0">Needed = each job\'s crew number (or the people named) on the days it runs. Available = ' + b + ' roster on the day, less leave, sick and training, plus anyone seconded in.' +
+      (o.w1.some(x => !x.hol && x.free.length) ? ' Not on a job yet: ' + o.w1.filter(x => !x.hol && x.free.length).map(x => needsNice_(x.d).slice(0, 3) + ' ' + x.free.map(n => n.split(' ')[0]).join(', ')).join(' · ') : '') + '</p>';
+    h += '<h3 style="' + F + ';margin:18px 0 6px">2. Jobs next week that need something (' + o.issues.length + ')</h3>' + (o.issues.length ?
+      '<table style="border-collapse:collapse"><tr><th style="' + th + '">Job</th><th style="' + th + '">Starts / on</th><th style="' + th + '">Manager</th><th style="' + th + '">Needs</th></tr>' +
+      o.issues.map(x => '<tr><td style="' + td + '"><b>' + needsEsc_(x.j.no) + '</b> ' + needsEsc_(x.j.site) + '</td><td style="' + td + ';white-space:nowrap">' + needsNice_(x.first) + '</td><td style="' + td + '">' + needsEsc_(x.j.mgr || '—') +
+        '</td><td style="' + td + '">' + x.items.map(s => '<span style="' + (/no crew|short|away/.test(s) ? 'color:#B00020' : '') + '">' + needsEsc_(s) + '</span>').join('<br>') + '</td></tr>').join('') + '</table>'
+      : '<p style="' + F + ';color:#4A7A00">Nothing missing ✓</p>') +
+      (Object.keys(o.dbl).length ? '<p style="' + F + ';font-size:13px;color:#B00020"><b>Booked on two jobs the same day:</b> ' + Object.keys(o.dbl).map(k => needsEsc_(o.dbl[k].name.replace(/\b\w/g, c => c.toUpperCase())) + ' — ' + needsEsc_(o.dbl[k].days.join(', '))).join(' · ') + '</p>' : '');
+    h += '<h3 style="' + F + ';margin:18px 0 6px">3. Schedule check — days and crew vs value (next 6 weeks) (' + o.checks.length + ')</h3>' + (o.checks.length ?
+      '<table style="border-collapse:collapse"><tr><th style="' + th + '">Job</th><th style="' + th + '">Dates</th><th style="' + th + ';text-align:right">Value</th><th style="' + th + ';text-align:center">Days × crew</th><th style="' + th + ';text-align:right">Est. labour</th><th style="' + th + ';text-align:center">Labour %</th><th style="' + th + '">Check</th></tr>' +
+      o.checks.map(c => '<tr><td style="' + td + '"><b>' + needsEsc_(c.j.no) + '</b> ' + needsEsc_(c.j.site) + (c.j.cls ? ' <span style="color:#888">(' + needsEsc_(c.j.cls) + ')</span>' : '') + '</td><td style="' + td + ';white-space:nowrap">' + needsNice_(c.j.start) + (c.j.finish !== c.j.start ? ' – ' + needsNice_(c.j.finish) : '') +
+        '</td><td style="' + td + ';text-align:right">' + needsMoney_(c.j.val) + '</td><td style="' + td + ';text-align:center">' + c.days + ' × ' + c.crew + '</td><td style="' + td + ';text-align:right">' + needsMoney_(c.cost) +
+        '</td><td style="' + td + ';text-align:center;font-weight:bold;color:' + (c.pct > NEEDS.HI ? '#B00020' : c.pct != null && c.pct < NEEDS.LO ? '#B26A00' : '#333') + '">' + (c.pct == null ? '—' : Math.round(c.pct) + '%') + '</td><td style="' + td + '">' + needsEsc_(c.why.join('; ')) + '</td></tr>').join('') + '</table>' +
+      '<p style="' + F + ';font-size:12px;color:#666;margin:4px 0">Target labour is 30–35% of value. Estimated labour = days × crew × ' + NEEDS.HPD + ' h × ' + needsEsc_(R.basis) + '. Red = over ' + NEEDS.HI + '% (check the dates, the crew number, or the value). Amber = under ' + NEEDS.LO + '% on jobs over ' + needsMoney_(NEEDS.LO_MIN_VALUE) + ' (check it isn\'t short of time). If a job is right as it is (e.g. a long programme with a small crew on site), leave it.</p>'
+      : '<p style="' + F + ';color:#4A7A00">All scheduled jobs look in line with their value ✓</p>') +
+      '<p style="' + F + ';font-size:12px;color:#777;margin-top:18px">Sent on Fridays by the TechClean Operations Schedule. Fix things in the schedule (Board / Resources) — nothing here changes WorkflowMax.</p></div>';
+    const subj = (mode === 'test' ? '[TEST] ' : '') + b + ' — needs for week of ' + needsNice_(week[0]) + ': ' + o.t1.need + '/' + o.t1.avail + ' crew-days, ' + o.issues.length + ' job' + (o.issues.length === 1 ? '' : 's') + ' to sort, ' + o.checks.length + ' to check';
+    const ok = m365Send_({to: to.join(','), subject: subj, htmlBody: h});
+    summary.branches[b].sentTo = (ok ? '' : 'NOT SENT → ') + to.join(', ');
+    sent.push(b);
+  });
+  return {summary: summary, sent: sent};
+}

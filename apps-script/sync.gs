@@ -7,6 +7,7 @@ function doPost(e) {
   try {
     lock.waitLock(25000);
     const data = JSON.parse(e.postData.contents);
+    if (data.action === 'wfmPushDates' && typeof wfmPushDates_ === 'function') return json(wfmPushDates_(data));   // Admin only; push key checked in wfm.gs
     if (data.action === 'sync') {
       // v54: out-of-date copies of the app (open in a browser that hasn't been refreshed) are not allowed to save —
       // on 23 Nov 2026 one overwrote 261 jobs with stale data. They get told to refresh instead.
