@@ -1705,6 +1705,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 
 
+
 </head>
 <body>
 <script>try{ if(localStorage.getItem('aops_theme')==='light') document.body.classList.add('light'); }catch(e){}</script>
@@ -1836,7 +1837,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
     </div>
 
     <div class="sb-section">
-      <div class="sb-item" id="snav-setup" onclick="showPanel('setup')" title="Admin: setup, management overview, staff optimisation, H&amp;S (admin PIN)">
+      <div class="sb-item" id="snav-setup" onclick="MG.view='kpi';showPanel('mgmt')" title="Admin: setup, management overview, staff optimisation, H&amp;S (admin PIN)">
         <span class="sb-icon">⚙️</span><span class="sb-txt">Admin 🔒</span>
       </div>
     </div>
@@ -1848,7 +1849,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
       <div class="tab" data-tab="board" onclick="showPanel('board')">Board</div>
       <div class="tab" data-tab="res" onclick="showPanel('res')">Resources</div>
       <div class="tab active" data-tab="cal" onclick="showPanel('cal')">Gantt</div>
-      <div class="tab" data-tab="setup" onclick="showPanel('setup')">⚙ Admin 🔒</div>
+      <div class="tab" data-tab="setup" onclick="MG.view='kpi';showPanel('mgmt')">⚙ Admin 🔒</div>
     </div>
 
     <!-- CALENDAR -->
@@ -1868,7 +1869,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
         </div>
       </div>
       <div class="stat-row" id="stat-row" style="margin-bottom:8px"></div>
-      <div class="bd-legend gt-legend" style="padding:0 2px 8px"><span class="aw-lg">Away / out of town</span><span><i style="background:#E53935"></i>Class A</span><span><i style="background:#FDD835"></i>Class A &amp; B</span><span><i style="background:#FB8C00"></i>Class B</span><span><i style="background:#9E9E9E"></i>Roof</span><span><i style="background:#26C6DA"></i>Meth</span><span><i style="background:#43A047"></i>Mould</span><span><i style="background:#8D6E63"></i>Needle sweep</span><span><i style="background:#E040FB;border-radius:6px"></i>Under-resourced (crew badge)</span><span><i style="background:#2B2D2F;border-bottom:2px dashed #888"></i>Weekend / holiday inside job</span><span style="color:#FCD34D">Name ⚠ = double-booked</span><span>Hover a bar for details · click a day to change crew</span></div>
+      <div class="bd-legend gt-legend" style="padding:0 2px 8px"><span class="aw-lg">Away / out of town</span><span><i style="background:#E53935"></i>Class A</span><span><i style="background:#FDD835"></i>Class A &amp; B</span><span><i style="background:#FB8C00"></i>Class B</span><span><i style="background:#9E9E9E"></i>Roof</span><span><i style="background:#26C6DA"></i>Meth</span><span><i style="background:#43A047"></i>Mould</span><span><i style="background:#8D6E63"></i>Needle sweep</span><span><i style="background:#AD1457"></i>Fire strip / remediation</span><span><i style="background:#E040FB;border-radius:6px"></i>Under-resourced (crew badge)</span><span><i style="background:#2B2D2F;border-bottom:2px dashed #888"></i>Weekend / holiday inside job</span><span style="color:#FCD34D">Name ⚠ = double-booked</span><span>Hover a bar for details · click a day to change crew</span></div>
       </div><!-- end fixed header section -->
       <div class="cal-wrap" style="flex:1;overflow:auto;margin:0 16px 12px;border-radius:var(--r);border:1px solid var(--c-border)">
         <table id="cal-table">
@@ -2035,6 +2036,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
           <div class="field"><label>Target Min %</label><input type="number" id="set-pmin" value="30" onchange="saveSettings()"></div>
           <div class="field"><label>Target Max %</label><input type="number" id="set-pmax" value="35" onchange="saveSettings()"></div>
           <div class="field"><label>Hours per Day</label><input type="number" id="set-hpd" value="8" onchange="saveSettings()"></div>
+          <div class="field" title="Added to each person's WorkflowMax base pay rate to give true labour cost: KiwiSaver 3.5%, ACC work + Working Safer levies, and paid leave / public holidays / sick days spread over the hours actually worked (≈36 of 260 paid days)."><label>On-costs on pay rate (%)</label><input type="number" id="set-oncost" value="22" onchange="saveSettings()"></div>
         </div>
       </div>
     </div>
@@ -2096,7 +2098,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
       <div class="field full" id="f-wfm-note" style="display:none"></div>
       <div class="field"><label>Job No.</label><input type="text" id="f-jobno" placeholder="J014XXX"></div>
       <div class="field"><label>Class</label>
-        <select id="f-class"><option value="TBC">— Class not set (pick one) —</option><option value="A">Class A</option><option value="AB">Class A &amp; B</option><option value="B">Class B</option><option value="Roof">Roof</option><option value="Meth">Meth decontamination</option><option value="Mould">Mould decontamination</option><option value="Needle">Needle sweep</option></select>
+        <select id="f-class"><option value="TBC">— Class not set (pick one) —</option><option value="A">Class A</option><option value="AB">Class A &amp; B</option><option value="B">Class B</option><option value="Roof">Roof</option><option value="Meth">Meth decontamination</option><option value="Mould">Mould decontamination</option><option value="Needle">Needle sweep</option><option value="Fire">Fire strip / remediation</option></select>
       </div>
       <div class="field full"><label>Site / Address</label><input type="text" id="f-site" placeholder="123 Example St, Auckland"></div>
       <div class="field full"><label>Client</label><input type="text" id="f-client" placeholder="Client name"></div>
@@ -2788,7 +2790,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v124-202612031700';
+const APP_VERSION = 'v126-202612031720';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -2799,7 +2801,7 @@ const BLANK_BRANCH_MAP = () => ({ Auckland: {}, Wellington: {}, Christchurch: {}
 let S = {
   jobs: [],
   staff: JSON.parse(JSON.stringify(PRELOAD_STAFF)),
-  cfg: {rate:50,pmin:30,pmax:35,hpd:8},
+  cfg: {rate:50,pmin:30,pmax:35,hpd:8,oncost:22},
   gsUrl: 'https://script.google.com/macros/s/AKfycbzohjpVowKufjHj30VTtJMXRCc-lDrXBTM4ou4NKSTaKz6TBYDfxURU0FK0C4Cu-qkz3g/exec',
   branch: 'Auckland',
   year: new Date().getFullYear(),
@@ -3660,13 +3662,15 @@ function saveDayRun(){
 // MANAGEMENT OVERVIEW (admin) — all branches: pipeline by month, labour cost, resource allocation
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 const MG_BR=['Auckland','Wellington','Christchurch'];
-let MG={off:-2, br:'All', view:'overview'};          // first month shown = this month + off; 12 months
+let MG={off:-2, br:'All', view:'kpi'};          // first month shown = this month + off; 12 months
 function mgSet(k,v){
   if(k==='view'){ MG.view=v; if(MG_DASH.some(t=>t[0]===v)){ try{ localStorage.setItem('aops_dash_tab',v); }catch(e){} } showPanel(v==='opt'?'opt':v==='setup'?'setup':'mgmt'); return; }   // Admin tab = Setup · Overview · Staff optimisation · H&S
   if(k==='off') MG.off+=v; else MG.br=v; renderMgmt();
 }
 function hsTestToggle(on){ try{ localStorage.setItem('aops_hs_test',on?'1':'0'); }catch(e){} renderMgmt(); toast(on?'H&S link switched on for this device (testing)':'H&S link switched off'); }
 // Job count for the month per branch + national (jobs with work this month, open or closed) — top of every Dashboard tab
+function mgJobCounts(){ const n=new Date(), m1=dsOf(new Date(n.getFullYear(),n.getMonth(),1)), m2=dsOf(new Date(n.getFullYear(),n.getMonth()+1,0)), o={mon:MONTHS[n.getMonth()].slice(0,3),all:0};
+  MG_BR.forEach(b=>{ o[b]=S.jobs.filter(j=>!j._del&&j.branch===b&&j.start&&j.finish&&j.start<=m2&&j.finish>=m1).length; o.all+=o[b]; }); return o; }
 function mgRunningBox(){
   const n=new Date(), m1=dsOf(new Date(n.getFullYear(),n.getMonth(),1)), m2=dsOf(new Date(n.getFullYear(),n.getMonth()+1,0)), BRS=MG_BR;
   const L=S.jobs.filter(j=>!j._del&&j.start&&j.finish&&j.start<=m2&&j.finish>=m1&&BRS.includes(j.branch));
@@ -3677,7 +3681,6 @@ const MG_DASH=[['kpi','📊 Key metrics'],['overview','📈 Overview'],['opt','�
 function mgViewBar(){
   const dash=MG_DASH.some(t=>t[0]===MG.view), last=(()=>{ try{ return localStorage.getItem('aops_dash_tab')||'kpi'; }catch(e){ return 'kpi'; } })();
   let h=`<div class="mg-views"><button class="${dash?'on':''}" onclick="mgSet('view','${last}')">📊 Dashboard</button><button class="${MG.view==='leave'?'on':''}" onclick="mgSet('view','leave')">🏖 Leave &amp; sick</button><button class="${MG.view==='wfm'?'on':''}" onclick="mgSet('view','wfm')">🔗 WorkflowMax check</button><button class="${MG.view==='setup'?'on':''}" onclick="mgSet('view','setup')">⚙ Setup</button><button class="${MG.view==='hs'?'on':''}" onclick="mgSet('view','hs')">🦺 H&amp;S <span class="hc-hs-tag">testing</span></button></div>`;
-  if(dash) h+=mgRunningBox();
   if(dash) h+=`<div class="mg-dtabs">${MG_DASH.map(t=>`<button class="${MG.view===t[0]?'on':''}" onclick="mgSet('view','${t[0]}')">${t[1]}</button>`).join('')}</div>`;
   return h;
 }
@@ -4237,7 +4240,7 @@ function _mgMonth(brs,y,m){
 // labour efficiency, pipeline and a watch list. Read-only. Values ex GST.
 let KP={p:'fy'};
 function kpSet(k,v){ KP[k]=v; renderMgmt(); }
-const KP_TYPES=[['A','Class A','#E53935'],['B','Class B','#FB8C00'],['AB','Class A & B','#FDD835'],['Rest','Restoration','#26C6DA'],['Roof','Roof','#9E9E9E'],['TBC','Class not set','#5C6BC0']];
+const KP_TYPES=[['A','Class A','#E53935'],['B','Class B','#FB8C00'],['AB','Class A & B','#FDD835'],['Rest','Restoration','#26C6DA'],['Fire','Fire strip / remediation','#AD1457'],['Roof','Roof','#9E9E9E'],['TBC','Class not set','#5C6BC0']];
 const KP_REST={Meth:'Meth decon',Mould:'Mould decon',Needle:'Needle sweep'};
 function _kpType(j){ const k=classKey(j); return KP_REST[k]?'Rest':(KP_TYPES.some(t=>t[0]===k)?k:'A'); }
 function _kpMonths(p){
@@ -4312,12 +4315,15 @@ function renderMgmtKpi(el){
       csv.push([lb].concat(COLS.map(c=>Math.round(o[c]))).concat([tot.National?Math.round(o.National/tot.National*1000)/10+'%':''])); });
     t+=`<tr class="kp-tot"><td>Total</td>${COLS.map(c=>`<td class="${c==='National'?'kp-nat':''}">${K(tot[c])}</td>`).join('')}<td></td></tr></tbody></table></div></div>`;
     csv.push(['Total'].concat(COLS.map(c=>Math.round(tot[c])))); csv.push([]); return t; };
-  const nat=Lb.National, util=nat.avail?nat.used/nat.avail:null, labEst=nat.used*hpd*rate, labInv=nat.cost||(nat.hrs*rate);
+  const nat=Lb.National, util=nat.avail?nat.used/nat.avail:null, labEst=nat.used*hpd*rate, labInv=labCost(nat.cost,nat.hrs);
   const restV=W.Rest.National;
   let h=mgViewBar()+`<div class="mg-head"><h2>Key metrics</h2><span class="mg-sub">All branches · ${PL[KP.p]} · ${lbl} · ex GST</span>
     <div class="tr-seg" style="margin-left:auto">${Object.keys(PL).map(k=>`<button class="${KP.p===k?'on':''}" onclick="kpSet('p','${k}')">${PL[k].replace('Financial year to date','FY to date')}</button>`).join('')}</div>
     <button class="btn btn-ghost" style="margin-left:8px" onclick="kpCsv()">⬇ Download (Excel)</button></div>`;
+  const _jm=mgJobCounts();
   h+=`<div class="mg-tiles">
+    ${BRS.map(b=>`<div class="mg-tile" style="border-top:3px solid ${BRANCH_COLORS[b]}"><div class="l">${b} · jobs ${_jm.mon}</div><div class="v">${_jm[b]}</div><div class="s">jobs with work this month</div></div>`).join('')}
+    <div class="mg-tile" style="border-top:3px solid #A8C800"><div class="l">National · jobs ${_jm.mon}</div><div class="v">${_jm.all}</div><div class="s">all branches</div></div>
     ${tile('Invoiced · WorkflowMax',K(INV.National),BRS.map(b=>BR_CODE[b]+' '+_fmtK(INV[b])).join(' · '),'inv')}
     ${tile('Work value · schedule',K(WV.National),`${jobRows.length} jobs with work in the period`)}
     ${tile('Open pipeline',K(PV.National),'open jobs, still to invoice')}
@@ -4346,15 +4352,15 @@ function renderMgmtKpi(el){
   // ── gauges: labour % of invoiced and utilisation, by branch
   const gauge=(lb,v,max,band,col,txt)=>`<div class="kp-gauge"><span>${lb}</span><div class="bar">${band?`<u style="left:${band[0]/max*100}%;width:${(band[1]-band[0])/max*100}%"></u>`:''}<i style="width:${Math.min(100,(v||0)/max*100)}%;background:${col}"></i></div><b style="color:${col}">${txt}</b></div>`;
   const lpC=q=>q==null?'#555':q>pmax?'#EF4444':q<pmin?'#FDD835':'#A8C800', utCol=u=>u==null?'#555':u>1?'#EF4444':u>=.85?'#A8C800':u>=.6?'#FDD835':'#8AB4F8';
-  const lp=c=>{ const cost=Lb[c].cost||Lb[c].hrs*rate; return INV[c]&&cost?cost/INV[c]*100:null; }, ut=c=>Lb[c].avail?Lb[c].used/Lb[c].avail:null;
-  h+=`<div class="kp-2"><div class="tr-card"><div class="tr-head"><h3>Labour % of invoiced</h3></div><div class="iv-note">WorkflowMax timesheet hours × $${rate}/h ÷ invoiced. Green band = target ${pmin}–${pmax}%.</div>
+  const lp=c=>{ const cost=labCost(Lb[c].cost,Lb[c].hrs); return INV[c]&&cost?cost/INV[c]*100:null; }, ut=c=>Lb[c].avail?Lb[c].used/Lb[c].avail:null;
+  h+=`<div class="kp-2"><div class="tr-card"><div class="tr-head"><h3>Labour % of invoiced</h3></div><div class="iv-note">Labour cost (${labBasis()}) ÷ invoiced. Green band = target ${pmin}–${pmax}%.</div>
       ${COLS.map(c=>`<div class="kp-gclick" onclick="kpLab('${c}')" title="Show ${c} month by month">`+gauge(c==='National'?'<b>National</b>':c,lp(c),70,[pmin,pmax],lpC(lp(c)),lp(c)==null?'—':Math.round(lp(c))+'%')+'</div>').join('')}</div>
     <div class="tr-card"><div class="tr-head"><h3>Crew utilisation</h3></div><div class="iv-note">Crew-days on jobs ÷ crew-days available (weekdays, after leave and training). Green band = 85–100%.</div>
       ${COLS.map(c=>gauge(c==='National'?'<b>National</b>':c,ut(c),1.2,[.85,1],utCol(ut(c)),ut(c)==null?'—':Math.round(ut(c)*100)+'%')).join('')}</div></div>`;
   // ── invoiced vs labour cost, month by month (national)
   { const m12b=[]; for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); m12b.push([d.getFullYear(),d.getMonth()]); }
     const LB=KP.lb||'National', LBs=LB==='National'?BRS.concat(['Unassigned']):[LB];
-    const rows=m12b.map(([y,m])=>{ const ym=y+'-'+String(m+1).padStart(2,'0'); let inv=0,hrs=0,cost=0; LBs.forEach(b=>{ inv+=wm(b,ym,'inv'); hrs+=wm(b,ym,'hrs'); cost+=wm(b,ym,'cost'); }); return {y,m,inv,lab:cost||hrs*rate,hrs}; });
+    const rows=m12b.map(([y,m])=>{ const ym=y+'-'+String(m+1).padStart(2,'0'); let inv=0,hrs=0,cost=0; LBs.forEach(b=>{ inv+=wm(b,ym,'inv'); hrs+=wm(b,ym,'hrs'); cost+=wm(b,ym,'cost'); }); return {y,m,inv,lab:labCost(cost,hrs),hrs}; });
     const Wd=1000,Hd=250,Lm=58,Rm=44,T=14,B=28,cw=(Wd-Lm-Rm)/12, mx=Math.max(1,...rows.map(r=>Math.max(r.inv,r.lab))), step=[1e4,2.5e4,5e4,1e5,2.5e5,5e5,1e6].find(q=>mx/q<=5)||2.5e6, top=Math.ceil(mx/step)*step, yv=v=>T+(Hd-T-B)*(1-v/top), yp=q=>T+(Hd-T-B)*(1-Math.min(q,80)/80);
     let g=`<rect x="${Lm}" y="${yp(pmax)}" width="${Wd-Lm-Rm}" height="${yp(pmin)-yp(pmax)}" fill="rgba(168,200,0,.08)"/>`;
     for(let v=0;v<=top;v+=step) g+=`<line x1="${Lm}" x2="${Wd-Rm}" y1="${yv(v)}" y2="${yv(v)}" stroke="rgba(255,255,255,.06)"/><text x="${Lm-8}" y="${yv(v)+4}" text-anchor="end">${v>=1e6?'$'+(v/1e6)+'M':'$'+Math.round(v/1e3)+'k'}</text>`;
@@ -4370,7 +4376,7 @@ function renderMgmtKpi(el){
     const tI=rows.reduce((t,r)=>t+r.inv,0), tL=rows.reduce((t,r)=>t+r.lab,0), tH=rows.reduce((t,r)=>t+r.hrs,0);
     h+=`<div class="tr-card" id="kp-lab"><div class="tr-head"><h3>Invoiced vs labour cost — ${LB==='National'?'national':LB}, last 12 months</h3>
       <div class="tr-seg" style="margin-left:auto">${['National'].concat(BRS).map(c=>`<button class="${LB===c?'on':''}" onclick="kpLab('${c}')" style="${c!=='National'?`border-bottom:2px solid ${BRANCH_COLORS[c]}`:''}">${c}</button>`).join('')}</div></div>
-      <div class="tr-key"><span><i style="background:#A8C800"></i>Invoiced (WorkflowMax)</span><span><i style="background:#EF6C00"></i>Labour cost (timesheet hours × $${rate}/h)</span><span><i style="background:#fff;border-radius:50%"></i>Labour % of invoiced (right axis)</span><span style="color:var(--c-muted)">Click a month for the branch breakdown</span></div>
+      <div class="tr-key"><span><i style="background:#A8C800"></i>Invoiced (WorkflowMax)</span><span><i style="background:#EF6C00"></i>Labour cost (${labBasis()})</span><span><i style="background:#fff;border-radius:50%"></i>Labour % of invoiced (right axis)</span><span style="color:var(--c-muted)">Click a month for the branch breakdown</span></div>
       <div class="tr-wrap"><svg class="tr-svg" viewBox="0 0 ${Wd} ${Hd}">${g}</svg></div>
       <details class="kp-det"${KP.labOpen?' open':''} ontoggle="KP.labOpen=this.open"><summary>Month by month — ${LB}</summary><div class="tr-wrap"><table class="tr-tbl mg-tbl kp-tbl"><thead><tr><th>Month</th><th>Invoiced</th><th>Hours</th><th>Labour cost</th><th>Labour %</th><th>Invoiced per hour</th></tr></thead><tbody>
       ${rows.slice().reverse().map(r=>{ const q=r.inv&&r.lab?r.lab/r.inv*100:null; return `<tr style="cursor:pointer" onclick="kpLabMonth('${r.y}-${String(r.m+1).padStart(2,'0')}')"><td>${MONTHS[r.m]} ${r.y}</td><td>${K(r.inv)}</td><td>${r.hrs?Math.round(r.hrs).toLocaleString('en-NZ'):'—'}</td><td>${K(r.lab)}</td><td style="color:${lpC(q)};font-weight:700">${q==null?'—':Math.round(q)+'%'}</td><td>${r.hrs&&r.inv?'$'+Math.round(r.inv/r.hrs):'—'}</td></tr>`; }).join('')}
@@ -4406,8 +4412,8 @@ function renderMgmtKpi(el){
   // labour efficiency
   const lrow=(lb,f,raw)=>{ csv.push([lb].concat(COLS.map(c=>raw(c)))); return `<tr><td>${lb}</td>${COLS.map(c=>`<td class="${c==='National'?'kp-nat':''}">${f(c)}</td>`).join('')}</tr>`; };
   csv.push(['Labour efficiency']); csv.push([''].concat(COLS));
-  const L=c=>Lb[c], cstOf=c=>L(c).cost||(L(c).hrs*rate);
-  h+=`<div class="tr-card"><div class="tr-head"><h3>Labour efficiency by branch</h3></div><div class="iv-note">Crew-days from the schedule (weekdays). Hours and labour cost from WorkflowMax timesheets where available; otherwise ${hpd} h × $${rate}/h. Labour target ${pmin}–${pmax}% of value.</div><div class="tr-wrap"><table class="tr-tbl mg-tbl kp-tbl"><thead><tr><th></th>${COLS.map(c=>`<th>${c==='National'?'National':BR_CODE[c]}</th>`).join('')}</tr></thead><tbody>
+  const L=c=>Lb[c], cstOf=c=>labCost(L(c).cost,L(c).hrs);
+  h+=`<div class="tr-card"><div class="tr-head"><h3>Labour efficiency by branch</h3></div><div class="iv-note">Crew-days from the schedule (weekdays). Labour cost from WorkflowMax: ${labBasis()}. Schedule estimate: crew-days × ${hpd} h × $${rate}/h. Labour target ${pmin}–${pmax}% of value.</div><div class="tr-wrap"><table class="tr-tbl mg-tbl kp-tbl"><thead><tr><th></th>${COLS.map(c=>`<th>${c==='National'?'National':BR_CODE[c]}</th>`).join('')}</tr></thead><tbody>
     <tr class="mg-h"><td colspan="5">Crew</td></tr>
     ${lrow('Crew (staff)',c=>L(c).staff||'—',c=>L(c).staff)}
     ${lrow('Crew-days available',c=>Math.round(L(c).avail)||'—',c=>Math.round(L(c).avail))}
@@ -4445,11 +4451,11 @@ function kpLab(c){ KP.lb=c; KP.labOpen=true; renderMgmt(); setTimeout(()=>{ cons
 function kpLabMonth(ym){
   const WM=S.wfmMonthly||{}, rate=Number(S.cfg.rate)||0, pmin=Number(S.cfg.pmin)||30, pmax=Number(S.cfg.pmax)||35, nm=MONTHS[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
   const v=(b,k)=>Number(((WM[b]||{})[ym]||{})[k])||0, col=q=>q==null?'':q>pmax?'#EF4444':q<pmin?'#FDD835':'#A8C800';
-  const rows=MG_BR.concat(['Unassigned']).map(b=>{ const inv=v(b,'inv'), hrs=v(b,'hrs'), lab=v(b,'cost')||hrs*rate; return {b,inv,hrs,lab,n:v(b,'n'),q:inv&&lab?lab/inv*100:null}; }).filter(r=>r.inv||r.hrs);
+  const rows=MG_BR.concat(['Unassigned']).map(b=>{ const inv=v(b,'inv'), hrs=v(b,'hrs'), lab=labCost(v(b,'cost'),hrs); return {b,inv,hrs,lab,n:v(b,'n'),q:inv&&lab?lab/inv*100:null}; }).filter(r=>r.inv||r.hrs);
   const T={inv:0,hrs:0,lab:0,n:0}; rows.forEach(r=>{ T.inv+=r.inv; T.hrs+=r.hrs; T.lab+=r.lab; T.n+=r.n; }); const tq=T.inv&&T.lab?T.lab/T.inv*100:null;
   const mx=Math.max(1,...rows.map(r=>Math.max(r.inv,r.lab)));
   document.getElementById('sec-body').innerHTML=`<h3>${nm} — labour vs invoiced by branch</h3>
-    <div class="iv-note">Labour cost = WorkflowMax timesheet hours × $${rate}/h (Admin → Setup). Target ${pmin}–${pmax}% of invoiced. "Unassigned" = hours on jobs with no branch (yard, training, internal).</div>
+    <div class="iv-note">Labour cost = ${labBasis()} (on-costs in Admin → Setup). Target ${pmin}–${pmax}% of invoiced. "Unassigned" = hours on jobs with no branch (yard, training, internal).</div>
     ${rows.map(r=>`<div style="display:grid;grid-template-columns:120px 1fr 70px;gap:10px;align-items:center;margin:10px 0">
       <b style="color:${BRANCH_COLORS[r.b]||'var(--c-muted)'}">${r.b}</b>
       <div><div style="height:12px;background:#A8C800;border-radius:3px;width:${r.inv/mx*100}%" title="Invoiced ${_fmtK(r.inv)}"></div><div style="height:12px;background:#EF6C00;border-radius:3px;margin-top:3px;width:${r.lab/mx*100}%" title="Labour ${_fmtK(r.lab)}"></div></div>
@@ -4540,7 +4546,7 @@ function renderMgmt(){
     <tr class="mg-h"><td colspan="14">Labour</td></tr>
     ${row('Labour cost (est.)',x=>x.lab?_fmtK(x.lab):'—',_fmtK(tot('lab')))}
     ${row('Labour % of work value',x=>labC(x.lab,x.val),labC(tot('lab'),tot('val')))}
-    ${M.some(x=>x.inv!=null)?row('Invoiced (WFM)',x=>x.inv?_fmtK(x.inv):'—',_fmtK(tot('inv')))+row('Labour % of invoiced (WFM)',x=>labC(x.cost||(x.hrs||0)*rate,x.inv),labC(M.reduce((a,x)=>a+(x.cost||(x.hrs||0)*rate),0),tot('inv'))):''}
+    ${M.some(x=>x.inv!=null)?row('Invoiced (WFM)',x=>x.inv?_fmtK(x.inv):'—',_fmtK(tot('inv')))+row('Labour % of invoiced (WFM)',x=>labC(labCost(x.cost,x.hrs),x.inv),labC(M.reduce((a,x)=>a+labCost(x.cost,x.hrs),0),tot('inv'))):''}
     <tr class="mg-h"><td colspan="14">Resource allocation (weekdays)</td></tr>
     ${row('Crew-days available',x=>n0(x.avail),n0(tot('avail')))}
     ${row('Crew-days allocated',x=>n0(x.used),n0(tot('used')))}
@@ -4637,7 +4643,7 @@ function renderOptTrend(){
   const tot=M.reduce((a,x)=>({val:a.val+x.val,used:a.used+x.used,avail:a.avail+x.avail,leave:a.leave+x.leave,train:a.train+x.train,inv:a.inv+(x.inv||0),hrs:a.hrs+(x.hrs||0),bill:a.bill+(x.bill||0),cost:a.cost+(x.cost||0),lab:a.lab+x.lab}),{val:0,used:0,avail:0,leave:0,train:0,inv:0,hrs:0,bill:0,cost:0,lab:0});
   const rate=Number(S.cfg&&S.cfg.rate)||0, pmin=Number(S.cfg.pmin)||30, pmax=Number(S.cfg.pmax)||35;
   const pctC=(c,v)=>{ if(!c||!v) return '—'; const p=c/v*100, cl=p>pmax?'#EF4444':p<pmin?'#FDD835':'#A8C800'; return `<span style="color:${cl}">${Math.round(p)}%</span>`; };
-  const wCost=x=>x.cost?x.cost:(x.hrs?x.hrs*rate:0);   // actual WFM timesheet cost, else hours × labour rate
+  const wCost=x=>labCost(x.cost,x.hrs);   // pay-rate cost + on-costs, else hours × labour rate
   const anyActual=M.some(x=>x.cost>0);
   const pc=u=>u==null?'—':Math.round(u*100)+'%';
   const row=(lbl,f,t)=>`<tr><td>${lbl}</td>${M.map(x=>`<td class="${x.fut?'fut':''}">${f(x)}</td>`).join('')}<td><b>${t}</b></td></tr>`;
@@ -4666,6 +4672,16 @@ function renderOptTrend(){
     </tbody></table></div></div>`;
 }
 
+// actual timesheet hours from WorkflowMax (saved nightly on linked jobs), or null
+// planned crew hours: crew size × working days (from the dates, or 'days' if typed) × hours/day; WFM hrs if neither
+function _schedHrs(j,hpd){ const f=Number(j.staff)||0, d=Number(j.dur)||(j.start&&j.finish?_jobWorkDays(j).length:0); return f&&d?f*d*(hpd||8):(Number(j.wfm)||0); }
+function _actHrs(j){ const w=j&&j.checklist&&j.checklist.wfm; return w&&w.actHrs!=null&&w.actHrs!==''?Number(w.actHrs):null; }
+// True labour cost: WorkflowMax timesheet hours × each person's base pay rate (from WorkflowMax) + on-costs %;
+// falls back to hours × the flat labour rate where no pay-rate cost is available (v127)
+function _oncost(){ return 1+((S.cfg&&S.cfg.oncost!=null?Number(S.cfg.oncost):22)||0)/100; }
+function labCost(cost,hrs){ cost=Number(cost)||0; return cost>0?cost*_oncost():(Number(hrs)||0)*(Number(S.cfg&&S.cfg.rate)||0); }
+function labBasis(){ return `timesheet hours × each person's pay rate + ${Math.round((_oncost()-1)*100)}% on-costs`; }
+function _actCost(j){ const w=j&&j.checklist&&j.checklist.wfm; if(!w||w.actHrs==null) return null; return labCost(w.actCost,w.actHrs); }
 function renderOpt(){
   try{ renderOptTrend(); }catch(e){ console.error(e); }
   const {rate,pmin,pmax,hpd}=S.cfg;
@@ -4678,8 +4694,10 @@ function renderOpt(){
     const cap=S.staff[br].length;
     const tVal=jobs.reduce((s,j)=>s+(Number(j.val)||0),0);
     const tWfm=jobs.reduce((s,j)=>s+(Number(j.wfm)||0),0);
-    const tSched=jobs.reduce((s,j)=>{const f=Number(j.staff)||0,d=Number(j.dur)||0;return s+(f&&d?f*d*hpd:Number(j.wfm)||0)},0);
+    const tSched=jobs.reduce((s,j)=>s+_schedHrs(j,hpd),0);
     const lp=tVal?tSched*rate/tVal:0;
+    const _aj=S.jobs.filter(j=>j.branch===br&&!j._del&&_actHrs(j)!=null&&(!j.done||String(j.finish||'')>=dsOf(new Date(Date.now()-90*864e5))));
+    const aH=_aj.reduce((t,j)=>t+_actHrs(j),0), aCost=_aj.reduce((t,j)=>t+_actCost(j),0), aV=_aj.reduce((t,j)=>t+(Number(j.val)||0),0), alp=aV?aCost/aV:null;
     const barW=Math.min(100,Math.round(lp*100));
     const barCls=lp>pmax/100?'over':lp<pmin/100?'warn':'ok';
     const lpCls=lp>pmax/100?'lp-over':lp<pmin/100?'lp-under':'lp-on';
@@ -4689,7 +4707,9 @@ function renderOpt(){
         <div class="bc-metric"><div class="bcm-l">Jobs</div><div class="bcm-v">${jobs.length}</div></div>
         <div class="bc-metric"><div class="bcm-l">Value</div><div class="bcm-v" style="font-size:13px">${fmt$(tVal)}</div></div>
         <div class="bc-metric"><div class="bcm-l">WFM Hrs</div><div class="bcm-v">${fmtN(tWfm,0)}</div></div>
-        <div class="bc-metric"><div class="bcm-l">Labour %</div><div class="bcm-v ${lpCls}">${fmtPct(lp)}</div></div>
+        <div class="bc-metric"><div class="bcm-l">Labour % plan</div><div class="bcm-v ${lpCls}">${fmtPct(lp)}</div></div>
+        <div class="bc-metric" title="Actual timesheet hours from WorkflowMax on ${_aj.length} jobs (open, or closed in the last 90 days)"><div class="bcm-l">Actual hrs · WFM</div><div class="bcm-v">${aH?fmtN(aH,0):'—'}</div></div>
+        <div class="bc-metric" title="Actual labour cost (${labBasis()}) ÷ value of those ${_aj.length} jobs"><div class="bcm-l">Labour % actual</div><div class="bcm-v ${alp==null?'':alp>pmax/100?'lp-over':alp<pmin/100?'lp-under':'lp-on'}">${alp==null?'—':fmtPct(alp)}</div></div>
         <div class="bc-bar-wrap"><div class="bc-bar ${barCls}" style="width:${barW}%;background:${col}aa"></div></div>
       </div>
     </div>`;
@@ -4701,15 +4721,18 @@ function renderOpt(){
   for(const br of ['Auckland','Wellington','Christchurch']){
     const jobs=S.jobs.filter(j=>j.branch===br&&!j._del);
     const cap=S.staff[br].length;
-    let rows='',tV=0,tW=0,tS=0,tI=0,nOn=0,nOv=0,nUn=0,nNo=0;
+    let rows='',tV=0,tW=0,tS=0,tI=0,tA=0,tAC=0,tAV=0,nOn=0,nOv=0,nUn=0,nNo=0;
 
     for(const j of jobs){
       if(j._del)continue;
       const v=Number(j.val)||0,w=Number(j.wfm)||0;
-      const f=Number(j.staff)||0,d=Number(j.dur)||0;
-      const sched=f&&d?f*d*hpd:w;
+      const f=Number(j.staff)||0,d=Number(j.dur)||_jobWorkDays(j).length||0;
+      const sched=_schedHrs(j,hpd);
       const ideal=v?v*PMID/rate:0;
       const lp=sched&&v?sched*rate/v:null;
+      const act=_actHrs(j), aC=_actCost(j), alp=act!=null&&v?aC/v:null, used=act!=null&&sched?act/sched:null;
+      const acls=alp==null?'':alp>pmax/100?'lp-over':alp<pmin/100?'lp-under':'lp-on';
+      if(act!=null&&!j.done){ tA+=act; tAC+=aC; tAV+=v; }
       let status,scls,lcls;
       if(lp===null){status='NO DATA';scls='pill-none';nNo++;lcls=''}
       else if(lp>pmax/100){status='OVER ▲';scls='pill-over';nOv++;lcls='lp-over'}
@@ -4730,6 +4753,9 @@ function renderOpt(){
         <td class="r">${fmtN(sched,0)}</td>
         <td class="r">${fmtN(ideal,0)}</td>
         <td class="r ${lcls}">${fmtPct(lp)}</td>
+        <td class="r" title="${act!=null?`WorkflowMax timesheets: ${act} h over ${(j.checklist.wfm||{}).actDays||'?'} day(s), ${_fmtD((j.checklist.wfm||{}).actFrom||'')} – ${_fmtD((j.checklist.wfm||{}).actTo||'')}`:'No WorkflowMax timesheets on this job yet'}">${act!=null?fmtN(act,0):'—'}</td>
+        <td class="r ${used==null?'':used>1.1?'lp-over':used<0.9?'lp-under':'lp-on'}">${used==null?'—':Math.round(used*100)+'%'}</td>
+        <td class="r ${acls}">${alp==null?'—':fmtPct(alp)}</td>
         <td><span class="pill ${scls}">${status}</span></td>
         <td>${j.jclass||'—'}</td>
         <td title="${['quote','folder','arcp','notified','waste','siteapp','clearance'].map((k,i)=>(chk[k]?'✓ ':'✗ ')+['Q#','Folder','ARCP','Notif','Waste','SAP','Clear'][i]).join('  ')}"><span class="${chkCls}">${chkDone}/${chkTotal}</span></td>
@@ -4744,6 +4770,8 @@ function renderOpt(){
       <td class="r">${fmtN(tS,0)}</td>
       <td class="r">${fmtN(tI,0)}</td>
       <td class="r">${fmtPct(totLp)}</td>
+      <td class="r">${tA?fmtN(tA,0):'—'}</td><td></td>
+      <td class="r">${tAV?fmtPct(tAC/tAV):'—'}</td>
       <td colspan="3" style="color:var(--c-muted)">✓${nOn} ▲${nOv} ▼${nUn} —${nNo}</td>
     </tr>`;
     tables+=`<div class="opt-section">
@@ -4757,7 +4785,7 @@ function renderOpt(){
           <th class="r">Value</th><th class="r">WFM Hrs</th>
           <th class="r">Staff</th><th class="r">Days</th>
           <th class="r">Sched Hrs</th><th class="r">Ideal Hrs</th>
-          <th class="r">Labour %</th><th>Status</th><th>Class</th><th title="Checklist progress">✓</th>
+          <th class="r">Labour % plan</th><th class="r" title="Actual timesheet hours from WorkflowMax">Actual hrs</th><th class="r" title="Actual hours ÷ scheduled hours">Used</th><th class="r" title="Actual labour cost (timesheet hours × pay rates + on-costs) ÷ value">Labour % actual</th><th>Status</th><th>Class</th><th title="Checklist progress">✓</th>
         </tr></thead>
         <tbody>${rows}</tbody>
       </table>
@@ -4772,7 +4800,7 @@ function renderOpt(){
 function renderSetup(){
   try{ renderStaffMap(); renderMgrEmails(); }catch(e){ console.error(e); }
   const {rate,pmin,pmax,hpd}=S.cfg;
-  document.getElementById('set-rate').value=rate;
+  document.getElementById('set-rate').value=rate; { const e=document.getElementById('set-oncost'); if(e) e.value=(S.cfg.oncost!=null?S.cfg.oncost:22); }
   document.getElementById('set-pmin').value=pmin;
   document.getElementById('set-pmax').value=pmax;
   document.getElementById('set-hpd').value=hpd;
@@ -5211,7 +5239,7 @@ function showPanel(name){
   document.getElementById('panel-'+name).classList.add('active');
   document.querySelector(`.tab[data-tab="${(name==='opt'||name==='mgmt')?'setup':name}"]`)?.classList.add('active');
   ['snav-setup'].forEach(id=>{ const e=document.getElementById(id); if(e) e.classList.remove('active'); });
-  if(name==='mgmt'){ if(MG.view==='opt'||MG.view==='setup') MG.view='overview'; document.getElementById('snav-setup').classList.add('active');renderMgmt()}
+  if(name==='mgmt'){ if(MG.view==='opt'||MG.view==='setup') MG.view='kpi'; document.getElementById('snav-setup').classList.add('active');renderMgmt()}
   else if(name==='opt'){ MG.view='opt'; document.getElementById('snav-setup').classList.add('active'); const ov=document.getElementById('opt-views'); if(ov) ov.innerHTML=mgViewBar(); renderOpt()}
   else if(name==='setup'){ MG.view='setup'; document.getElementById('snav-setup').classList.add('active'); const sv=document.getElementById('setup-views'); if(sv) sv.innerHTML=mgViewBar(); renderSetup()}
   else if(name==='cal')renderCal();
@@ -5347,6 +5375,7 @@ function saveSettings(){
   S.cfg.pmin=parseFloat(document.getElementById('set-pmin').value)||30;
   S.cfg.pmax=parseFloat(document.getElementById('set-pmax').value)||35;
   S.cfg.hpd=parseFloat(document.getElementById('set-hpd').value)||8;
+  { const oc=parseFloat(document.getElementById('set-oncost').value); S.cfg.oncost=isNaN(oc)?22:oc; }
   save();toast('Settings saved');
 }
 
@@ -6233,9 +6262,9 @@ function crewOnDay(j, ds){ return staffCount(getStaffForDay(j, ds)); }
 function crewShort(j, ds){ if(isHold(j)) return false; const need=Number(j.staff)||0; const have=crewOnDay(j, ds); return have===0 || (need>0 && have<need); }
 
 // Job class colours: A = red, A & B = yellow, B = orange, Roof = grey, Meth decon = teal (old 'C' jobs map here), Mould decon = green, Needle sweep = brown
-const CLASS_COLORS={A:['#E53935','#FFFFFF'],AB:['#FDD835','#2A2200'],B:['#FB8C00','#2A1600'],Roof:['#9E9E9E','#151515'],Meth:['#26C6DA','#05262B'],Mould:['#43A047','#FFFFFF'],Needle:['#8D6E63','#FFFFFF'],TBC:['#5C6BC0','#FFFFFF']};   // TBC = WorkflowMax job with no class yet — pick it in the job
+const CLASS_COLORS={A:['#E53935','#FFFFFF'],AB:['#FDD835','#2A2200'],B:['#FB8C00','#2A1600'],Roof:['#9E9E9E','#151515'],Meth:['#26C6DA','#05262B'],Mould:['#43A047','#FFFFFF'],Needle:['#8D6E63','#FFFFFF'],Fire:['#AD1457','#FFFFFF'],TBC:['#5C6BC0','#FFFFFF']};   // TBC = WorkflowMax job with no class yet — pick it in the job
 if(document.body&&document.body.classList.contains('light')) CLASS_COLORS.Roof=['#4E6E8E','#FFFFFF'];   // light mode: slate Roof so it doesn't read as 'finished' grey
-function classKey(j){ if(j&&!String(j.jclass||'').trim()&&j.checklist&&j.checklist.wfm&&j.checklist.wfm.needClass) return 'TBC'; const c=String((j&&j.jclass)||'A').trim(); if(/^roof/i.test(c)) return 'Roof'; if(/^(meth|c$)/i.test(c)) return 'Meth'; if(/^mou?ld/i.test(c)) return 'Mould'; if(/^needle/i.test(c)) return 'Needle'; if(/^(ab|a\s*(&|and|\/|\+)\s*b)$/i.test(c)) return 'AB'; if(/^b$/i.test(c)) return 'B'; return 'A'; }
+function classKey(j){ if(j&&!String(j.jclass||'').trim()&&j.checklist&&j.checklist.wfm&&j.checklist.wfm.needClass) return 'TBC'; const c=String((j&&j.jclass)||'A').trim(); if(/^roof/i.test(c)) return 'Roof'; if(/^(meth|c$)/i.test(c)) return 'Meth'; if(/^mou?ld/i.test(c)) return 'Mould'; if(/^needle/i.test(c)) return 'Needle'; if(/^fire/i.test(c)) return 'Fire'; if(/^(ab|a\s*(&|and|\/|\+)\s*b)$/i.test(c)) return 'AB'; if(/^b$/i.test(c)) return 'B'; return 'A'; }
 // Colour for a job bar → {bg, fg, key}
 function jobColor(j, shortFlag){
   const today=dsOf(new Date());
@@ -6261,7 +6290,7 @@ function jobColor(j, shortFlag){
 }
 function boardLegend(){
   const shortLg='<span><i style="background:#E040FB;border-radius:6px"></i>Under-resourced (crew badge)</span><span><i style="background:repeating-linear-gradient(135deg,#E040FB 0 3px,transparent 3px 6px)"></i>No crew named</span><span><i style="background:repeating-linear-gradient(135deg,#55585C 0 3px,#2B2D2F 3px 6px)"></i>On hold</span><span><i style="background:#9E9E9E;opacity:.4"></i>Finished / invoiced</span><span><i style="background:#1E88E5"></i>'+AW+' Away / out of town (blue edge)</span>';
-  if(BOARD.color==='class') return '<span><i style="background:#E53935"></i>Class A</span><span><i style="background:#FDD835"></i>Class A &amp; B</span><span><i style="background:#FB8C00"></i>Class B</span><span><i style="background:#9E9E9E"></i>Roof</span><span><i style="background:#26C6DA"></i>Meth</span><span><i style="background:#43A047"></i>Mould</span><span><i style="background:#8D6E63"></i>Needle sweep</span>'+shortLg;
+  if(BOARD.color==='class') return '<span><i style="background:#E53935"></i>Class A</span><span><i style="background:#FDD835"></i>Class A &amp; B</span><span><i style="background:#FB8C00"></i>Class B</span><span><i style="background:#9E9E9E"></i>Roof</span><span><i style="background:#26C6DA"></i>Meth</span><span><i style="background:#43A047"></i>Mould</span><span><i style="background:#8D6E63"></i>Needle sweep</span><span><i style="background:#AD1457"></i>Fire strip / remediation</span>'+shortLg;
   if(BOARD.color==='project') return '<span>Same colour = same project</span>';
   if(BOARD.color==='away') return '<span><i style="background:#1E88E5"></i>'+AW+' Away / out of town</span><span><i style="background:#3A3D40"></i>Local work</span>';
   return '<span><i style="background:#FF6A1A"></i>On site</span><span><i style="background:#FFC21A"></i>Upcoming</span><span><i style="background:#7B1FA2"></i>Under-resourced</span><span><i style="background:#8D4A12"></i>Past finish – close out</span>'+(BOARD.done?'<span><i style="background:#4A4D50"></i>Done</span>':'');
@@ -6412,6 +6441,12 @@ function bdBreak(kind, ym){
     csv.push(['Job','Site','Start','Finish',nm+' value','Schedule status','WorkflowMax invoices','WorkflowMax invoiced','Still to invoice','Check']);
     R.rows.forEach(o=>csv.push([o.jn,o.site,o.j?o.j.start:'',o.j?o.j.finish:'',Math.round(o.v),o.st,o.iv.map(x=>x.no+' '+(x.ty||'')).join('; '),Math.round(o.amt*100)/100,Math.round(o.todo),o.r]));
     csv.push(['','','','','','','Total',Math.round(R.inv*100)/100,Math.round(R.todo),R.warn+' to check']);
+  } else if(kind==='jobs'){
+    const n=new Date(), rows=(_BD.monJobs||[]).map(j=>({_id:j.id,j})).sort((a,b)=>String(a.j.start).localeCompare(b.j.start));
+    title=`Jobs in ${MONTHS[n.getMonth()]} ${n.getFullYear()} — ${br}`;
+    const st=j=>closeoutOf(j)==='invoiced'?'$ Invoiced':closeoutOf(j)==='finished'?'Finished':isHold(j)?'On hold':'Open';
+    body=`<div class="iv-note">Every job with work this month, open or closed. ${rows.length} jobs.</div>`+jtbl(rows,[['Job',x=>_esc(x.j.jobno||'—')],['Site',x=>_esc(x.j.site||''),'site'],['Class',x=>_esc(CLASS_LABEL[classKey(x.j)]||'')],['Dates',x=>dt(x.j)],['Status',x=>st(x.j)],['Value',x=>_fmtK(Number(x.j.val)||0),'n']]);
+    csv.push(['Job','Site','Class','Start','Finish','Status','Value']); rows.forEach(x=>csv.push([x.j.jobno,x.j.site,CLASS_LABEL[classKey(x.j)]||'',x.j.start,x.j.finish,st(x.j),Math.round(Number(x.j.val)||0)]));
   } else if(kind==='toinv'){
     const byJ=_wfmByJob(); const rows=(_BD.toInv||[]).map(j=>{ const iv=byJ[j.id]||[], fin=iv.find(x=>/final/i.test(x.ty||'')); return {_id:j.id,j,iv,fin}; }); title=`Finished · to invoice — ${br}`;
     body=`<div class="iv-note">Jobs marked Finished on the schedule, waiting to be invoiced. ${rows.length} jobs · <b>${_fmtK(sum(rows,x=>Number(x.j.val)))}</b></div>`+jtbl(rows,[['Job',x=>_esc(x.j.jobno||'—')],['Site',x=>_esc(x.j.site||''),'site'],['Dates',x=>dt(x.j)],['Value',x=>'<b>'+_fmtK(Number(x.j.val)||0)+'</b>','n'],['WorkflowMax',x=>x.fin?`<span class="iv-flag warn">Final invoice ${_esc(x.fin.no)} ${_fmtD(x.fin.d)} — mark $ Invoiced</span>`:x.iv.length?_fmtK(x.iv.reduce((t,i)=>t+(+i.amt||0),0))+' progress invoiced':'Not invoiced']]);
@@ -6444,6 +6479,11 @@ function renderBoardStats(start,end){
   const cap=(S.staff[br]||[]).length, alloc=dailyAllocV2(S.jobs.filter(j=>j.branch===br&&!j._del),today);
   _BD.br=br; _BD.active=active;
   let h=`<div class="bd-stat pipe bd-click" onclick="bdBreak('pipe')" title="Click for the job list"><div class="l">Pipeline · total</div><div class="v">${_fmtK(total)}</div><div class="s">${active.length} open job${active.length!==1?'s':''}</div></div>`;
+  { const _n=new Date(), _m1=dsOf(new Date(_n.getFullYear(),_n.getMonth(),1)), _m2=dsOf(new Date(_n.getFullYear(),_n.getMonth()+1,0));
+    const _mj=b=>S.jobs.filter(j=>!j._del&&j.branch===b&&j.start&&j.finish&&j.start<=_m2&&j.finish>=_m1);
+    const _mine=_mj(br), _oth=['Auckland','Wellington','Christchurch'].filter(b=>b!==br);
+    _BD.monJobs=_mine;
+    h+=`<div class="bd-stat bd-click" style="border-top:3px solid ${BRANCH_COLORS[br]}" onclick="bdBreak('jobs')" title="Click for this month's jobs"><div class="l">Jobs · ${MONTHS[_n.getMonth()].slice(0,3)}</div><div class="v">${_mine.length}</div><div class="s">${_oth.map(b=>BR_CODE[b]+' '+_mj(b).length).join(' · ')} · all ${_mine.length+_oth.reduce((t,b)=>t+_mj(b).length,0)}</div></div>`; }
   const curK=now.getFullYear()*12+now.getMonth(), invs=S.wfmInvoices||[];
   months.forEach(([y,m])=>{
     const cur=y===now.getFullYear()&&m===now.getMonth(), ym=y+'-'+String(m+1).padStart(2,'0');
@@ -7072,7 +7112,7 @@ saveDayEdit=_withClashCheck(saveDayEdit);
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // HOVER CARD — job details on mouse-over (Board bars + Resources chips)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-const CLASS_LABEL={A:'Class A',AB:'Class A & B',B:'Class B',Roof:'Roof',Meth:'Meth decon',Mould:'Mould decon',Needle:'Needle sweep',TBC:'Class ?'};
+const CLASS_LABEL={A:'Class A',AB:'Class A & B',B:'Class B',Roof:'Roof',Meth:'Meth decon',Mould:'Mould decon',Needle:'Needle sweep',Fire:'Fire strip / remediation',TBC:'Class ?'};
 function _fmtD(ds){ const d=toD(ds); return d?`${_DOW3[d.getDay()].slice(0,1)+_DOW3[d.getDay()].slice(1,3).toLowerCase()} ${d.getDate()} ${_MON3[d.getMonth()]}`:'—'; }
 function hoverCardHTML(j, day){
   const ck=classKey(j), cc=CLASS_COLORS[ck], today=dsOf(new Date());
