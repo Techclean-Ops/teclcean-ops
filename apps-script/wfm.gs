@@ -1460,6 +1460,68 @@ function wfmJobCheck(nos) {
       ' | invoices: ' + ((inv[n] || []).join('; ') || 'none') + ' | final: ' + (((F.finals[(j && j.uuid) || F.byNo[n]] || []).map(x => x.no).join(', ')) || 'no')); });
 }
 
+// ═════════════════════════════════════════════════════════════════
+// Send dates to WorkflowMax (Admin only) — the ONE thing the schedule writes to WorkflowMax.
+// Only a linked job's start date and due date. Needs the push key: Script Property WFM_PUSH_KEY must match the key
+// entered on the Admin's device (Admin → Setup). Reads the full job, changes only the two dates, sends it back,
+// re-reads it and checks nothing else changed — if anything else did, the original job is put straight back.
+// Every attempt is logged in the WFM_Pushes sheet. Called from doPost (which already holds the script lock).
+// ═════════════════════════════════════════════════════════════════
+function wfmPut_(path, body) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = UrlFetchApp.fetch(WFM.API + path, { method: 'put', muteHttpExceptions: true, contentType: 'application/json', payload: JSON.stringify(body),
+      headers: { Authorization: 'Bearer ' + wfmToken_(), 'account-id': wfmAccountId_(), Accept: 'application/json' } });
+    const code = res.getResponseCode();
+    if (code === 401 && attempt === 0) { wfmProps_().setProperty('WFM_TOKEN_EXPIRES', '0'); continue; }
+    if (code < 200 || code >= 300) throw new Error('PUT ' + path + ' → ' + code + ' ' + res.getContentText().slice(0, 300));
+    return res.getContentText();
+  }
+  throw new Error('PUT ' + path + ' not authorised');
+}
+function wfmPushDates_(data) {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const log = (r) => { try { const sh = ss.getSheetByName('WFM_Pushes') || ss.insertSheet('WFM_Pushes');
+      if (sh.getLastRow() === 0) sh.appendRow(['When', 'Who', 'Job', 'WorkflowMax start', 'WorkflowMax due', 'New start', 'New due', 'Result']);
+      sh.appendRow([new Date(), String(data.who || '').slice(0, 60), String(data.jobno || ''), r.oldS || '', r.oldD || '', data.start || '', data.finish || '', r.msg]); } catch (e) {} };
+  const key = wfmProps_().getProperty('WFM_PUSH_KEY');
+  if (!key) return { ok: false, error: 'Sending dates to WorkflowMax is switched off (no WFM_PUSH_KEY in Script Properties).' };
+  if (String(data.key || '') !== key) { log({ msg: 'REFUSED — wrong push key' }); return { ok: false, error: 'Push key not accepted — check Admin → Setup on this device.' }; }
+  const uuid = String(data.uuid || ''), st = String(data.start || ''), fi = String(data.finish || '');
+  if (!/^[0-9a-f-]{36}$/i.test(uuid) || !/^\d{4}-\d{2}-\d{2}$/.test(st) || !/^\d{4}-\d{2}-\d{2}$/.test(fi) || fi < st) return { ok: false, error: 'Bad job or dates.' };
+  // must be a job on the schedule linked to this WorkflowMax job
+  const book = wfmReadBook_(ss); let hit = null;
+  WFM.BRANCHES.forEach(b => { if (book[b].byWfm[uuid] !== undefined) hit = { b: b, idx: book[b].byWfm[uuid] }; });
+  if (!hit) return { ok: false, error: 'This job is not linked to WorkflowMax on the schedule.' };
+  const before = wfmGet_('jobs/' + uuid), job = before.data || before;
+  const oldS = String(job.startDate || ''), oldD = String(job.dueDate || '');
+  const fmt = (old, d) => /T/.test(old) ? d + old.slice(10) : d;          // keep WorkflowMax's own date format
+  if (oldS.slice(0, 10) === st && oldD.slice(0, 10) === fi) { log({ oldS, oldD, msg: 'no change needed' }); return { ok: true, unchanged: true }; }
+  const body = JSON.parse(JSON.stringify(job)); body.startDate = fmt(oldS, st); body.dueDate = fmt(oldD, fi);
+  try { wfmPut_('jobs/' + uuid, body); }
+  catch (e) { log({ oldS, oldD, msg: 'FAILED — ' + e.message.slice(0, 200) }); return { ok: false, error: 'WorkflowMax refused the change: ' + e.message.slice(0, 200) }; }
+  // check: only the dates changed
+  const after = (r => r.data || r)(wfmGet_('jobs/' + uuid));
+  const keys = ['name', 'description', 'clientUUID', 'jobStatusUUID', 'jobCategoryUUID', 'jobManagerUUID', 'clientOrderNumber', 'priority'];
+  const changed = keys.filter(k => JSON.stringify(job[k]) !== JSON.stringify(after[k]));
+  if (changed.length) {
+    try { wfmPut_('jobs/' + uuid, job); } catch (e) {}
+    log({ oldS, oldD, msg: 'UNDONE — WorkflowMax also changed ' + changed.join(', ') + '; original put back' });
+    wfmAlert_('Schedule → WorkflowMax date push undone', 'Job ' + (data.jobno || uuid) + ': WorkflowMax also changed ' + changed.join(', ') + '. The original job was put back.');
+    return { ok: false, error: 'WorkflowMax changed more than the dates (' + changed.join(', ') + '), so the original job was put back. Nothing changed.' };
+  }
+  if (String(after.startDate || '').slice(0, 10) !== st || String(after.dueDate || '').slice(0, 10) !== fi) {
+    log({ oldS, oldD, msg: 'FAILED — dates did not take (' + after.startDate + ' / ' + after.dueDate + ')' });
+    return { ok: false, error: 'WorkflowMax did not take the new dates.' };
+  }
+  // schedule side: WorkflowMax now matches — clear any "dates differ" flag
+  const row = book[hit.b].rows[hit.idx]; let ck = {}; try { ck = JSON.parse(row[17] || '{}'); } catch (e) {}
+  const w = ck.wfm || {}; w.start = st; w.finish = fi; w.wfmStart = st; w.wfmFinish = fi; if (w.flag === 'wfmdiff') delete w.flag; w.pushedAt = new Date().toISOString(); ck.wfm = w;
+  row[17] = JSON.stringify(ck); row[20] = new Date().toISOString(); wfmWriteBook_(ss, book);
+  log({ oldS, oldD, msg: 'OK' });
+  wfmLog_('Dates sent to WorkflowMax: ' + (data.jobno || uuid) + ' ' + oldS.slice(0, 10) + '–' + oldD.slice(0, 10) + ' → ' + st + '–' + fi + ' (' + (data.who || '') + ')');
+  return { ok: true, start: st, finish: fi, oldStart: oldS.slice(0, 10), oldDue: oldD.slice(0, 10) };
+}
+
 /** Read-only: shows which fields WorkflowMax staff records carry (looking for a cost rate per person). */
 function wfmStaffProbe() {
   const l = wfmList_(wfmGet_('staff?pageSize=200'));
