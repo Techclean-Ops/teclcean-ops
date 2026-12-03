@@ -188,8 +188,15 @@ function handleSync(data) {
       const incoming = data[type] || {};
       for (const br of ['Auckland','Wellington','Christchurch']) {
         const brData = incoming[br] || {};
+        // v62 guard: a device that started empty (cache cleared, storage dropped) can send "everything removed".
+        // 8+ dated entries cleared at once AND 60%+ of what the branch has → refuse the clears, keep the rest, log it.
+        const _have = Object.keys(existingAbs).filter(k => k.indexOf(br+'|'+type+'|') === 0 && k.split('|')[2].indexOf('__') !== 0).length;
+        const _clr = Object.keys(brData).filter(d => !(brData[d] && brData[d].length) && String(d).indexOf('__') !== 0).length;
+        const _block = _clr >= 8 && _clr >= _have * 0.6;
+        if (_block) { try { let lg = ss.getSheetByName('Log') || ss.insertSheet('Log'); lg.appendRow([new Date(), 'Leave guard', 'Refused clearing '+_clr+' of '+_have+' '+br+' '+type+' days (app '+(data.ver||'?')+')', data.ts||'']); } catch (e) {} }
         for (const [date, staff] of Object.entries(brData)) {
           const key = br+'|'+type+'|'+absDate_(date);
+          if (_block && !(staff && staff.length) && String(date).indexOf('__') !== 0) continue;
           if (staff && staff.length > 0) {
             existingAbs[key] = [br, type, absDate_(date), JSON.stringify(staff), new Date().toISOString()];
           } else {
