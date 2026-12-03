@@ -1787,3 +1787,28 @@ function needsRun_(mode) {
   });
   return {summary: summary, sent: sent};
 }
+
+// ═════ Leave restore (4 Dec 2026 wipe) — merges the Absences tab of a backup into the live one.
+// Every backup row comes back; rows entered since are kept (same day → names combined; settings keys → live copy wins).
+function restoreLeaveFromBackup() { return absRestore_('1ZKduXzFrL2nGI2fP6x94wRmWr1OmU-rClleMl274Vx4'); }   // Schedule backup 2026-12-04 0254
+function absRestore_(backupId) {
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const live = SpreadsheetApp.openById(SHEET_ID).getSheetByName('Absences'), bak = SpreadsheetApp.openById(backupId).getSheetByName('Absences');
+    const rows = {}, add = (r, src) => { const d = absDate_(r[2]), k = String(r[0]) + '|' + String(r[1]) + '|' + d; if (!r[0] || !r[1] || !d) return;
+      let v = []; try { v = JSON.parse(r[3] || '[]'); } catch (e) { return; }
+      if (!rows[k]) { rows[k] = [r[0], r[1], d, v, r[4], src]; return; }
+      if (d.indexOf('__') === 0) { if (src === 'live') rows[k] = [r[0], r[1], d, v, r[4], src]; return; }
+      const cur = rows[k][3]; if (Array.isArray(cur) && Array.isArray(v)) v.forEach(n => { if (cur.indexOf(n) < 0) cur.push(n); }); };
+    bak.getDataRange().getValues().slice(1).forEach(r => add(r, 'backup'));
+    const before = live.getLastRow() - 1;
+    live.getDataRange().getValues().slice(1).forEach(r => add(r, 'live'));
+    const out = Object.keys(rows).map(k => { const x = rows[k]; return [x[0], x[1], x[2], JSON.stringify(x[3]), x[4]]; });
+    live.clearContents();
+    live.getRange(1, 1, 1, 5).setValues([['Branch', 'Type', 'Date', 'Staff', 'Timestamp']]).setFontWeight('bold').setBackground('#2B2D2F').setFontColor('#A8C800');
+    if (out.length) { live.getRange(2, 3, out.length, 1).setNumberFormat('@'); live.getRange(2, 1, out.length, 5).setValues(out); }
+    const msg = 'Leave restored from backup: ' + before + ' rows before → ' + out.length + ' rows now';
+    try { SpreadsheetApp.openById(SHEET_ID).getSheetByName('Log').appendRow([new Date(), 'Leave restore', msg, '']); } catch (e) {}
+    Logger.log(msg); return msg;
+  } finally { lock.releaseLock(); }
+}
