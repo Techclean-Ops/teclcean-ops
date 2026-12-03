@@ -1832,15 +1832,18 @@ function wfmTsProbe() {
 /** Read-only check: where WorkflowMax keeps quoted / estimated hours for a job (tasks, quote tasks). */
 function wfmHoursProbe() {
   const out = [];
-  ['a32db67d-c1e3-45b3-9bf1-771d47600387', 'a307cafd-bda4-4b8f-a0d2-f676feea2a4a'].forEach(u => {
-    let r; try { r = wfmGet_('jobs/' + u + '?includes=tasks,quotes'); } catch (e) { out.push(u.slice(0, 8) + ' ERR ' + e.message); return; }
-    const j = (r && (r.data || r)) || {};
-    const tasks = j.tasks || [], qs = j.quotes || [];
-    out.push(u.slice(0, 8) + ' jobKeys: ' + Object.keys(j).join(','));
-    out.push(' tasks ' + tasks.length + ': ' + tasks.slice(0, 4).map(t => JSON.stringify(t).slice(0, 260)).join(' || '));
-    out.push(' quotes ' + qs.length + ': ' + qs.slice(0, 2).map(q => Object.keys(q).join(',') + ' tasks:' + JSON.stringify((q.tasks || []).slice(0, 2)).slice(0, 400)).join(' || '));
-    const acc = qs.find(q => /accept/i.test(String((q.status && (q.status.name || q.status)) || q.state || '')));
-    if (acc && acc.uuid && !(acc.tasks || []).length) { try { const qr = wfmGet_('quotes/' + acc.uuid + '?includes=tasks'); const qd = (qr && (qr.data || qr)) || {}; out.push(' acceptedQuote keys: ' + Object.keys(qd).join(',') + ' tasks:' + JSON.stringify((qd.tasks || []).slice(0, 3)).slice(0, 600)); } catch (e) { out.push(' quote ERR ' + e.message); } }
+  ['a32db67d-c1e3-45b3-9bf1-771d47600387'].forEach(u => {
+    const j = ((r => (r && (r.data || r)) || {})(wfmGet_('jobs/' + u + '?includes=tasks,quotes')));
+    (j.tasks || []).forEach(t => { const o = {}; Object.keys(t).forEach(k => { if (k !== 'description') o[k] = t[k]; }); out.push('TASK ' + JSON.stringify(o).slice(0, 700)); });
+    const q = (j.quotes || [])[0];
+    if (q) {
+      out.push('QUOTE ' + JSON.stringify(q).slice(0, 500));
+      ['', '?includes=items', '?includes=lineItems', '?includes=costs', '?includes=options'].forEach(x => {
+        try { const qd = ((r => (r && (r.data || r)) || {})(wfmGet_('quotes/' + q.uuid + x)));
+          out.push('Q' + x + ' keys: ' + Object.keys(qd).join(',') + ' :: ' + JSON.stringify(qd).replace(/"description":"[^"]*"/g, '').slice(0, 900)); }
+        catch (e) { out.push('Q' + x + ' ERR ' + String(e.message).slice(0, 160)); }
+      });
+    }
   });
   const msg = out.join('\n'); Logger.log(msg); return msg;
 }
