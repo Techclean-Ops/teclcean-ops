@@ -1045,6 +1045,8 @@ body.tv.tv-split .rs-grid td{height:28px;padding:2px}
 .kp-gauge .bar i{position:absolute;top:0;bottom:0;left:0;border-radius:8px}.kp-gauge .bar u{position:absolute;top:0;bottom:0;background:rgba(168,200,0,.18);border-left:1px dashed #A8C800;border-right:1px dashed #A8C800}
 .kp-gauge b{text-align:right;font-size:14px}
 body.light .mg-dtabs button.on{color:#111}
+.kp-gclick{cursor:pointer;border-radius:6px;padding:0 4px}.kp-gclick:hover{background:rgba(255,255,255,.04)}
+.kp-det{margin-top:10px}.kp-det summary{cursor:pointer;color:#A8C800;font-weight:600;font-size:12px;padding:6px 0}
 .kp-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px}.kp-2>.tr-card{margin-bottom:16px}
 .kp-tbl td,.kp-tbl th{text-align:right}.kp-tbl td:first-child,.kp-tbl th:first-child{text-align:left}
 .kp-tbl td.kp-nat{color:var(--c-white);font-weight:700}.kp-tbl tr.kp-tot td{border-top:1px solid var(--c-border);font-weight:700;color:var(--c-white)}
@@ -1543,6 +1545,8 @@ body.light .kp-leg div{border-bottom:1px solid rgba(0,0,0,0.052)}
 body.light .kp-gauge .bar{background:rgba(0,0,0,0.054)}
 body.light .kp-gauge .bar u{background:rgba(168,200,0,0.18)}
 body.light.light .mg-dtabs button.on{color:#111111}
+body.light .kp-gclick:hover{background:rgba(0,0,0,0.036)}
+body.light .kp-det summary{color:#89A300}
 body.light .kp-warn{color:#A28402}
 body.light .mg-tile .v small{color:#787A7E}
 body.light .mg-tile .s{color:#5F6265}
@@ -1638,6 +1642,7 @@ body.light #theme-btn{background:#FFFFFF}
 body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 </style><!--/light-css-->
+
 
 
 
@@ -2776,7 +2781,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v121-202612031030';
+const APP_VERSION = 'v123-202612031650';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -4328,24 +4333,33 @@ function renderMgmtKpi(el){
   const lpC=q=>q==null?'#555':q>pmax?'#EF4444':q<pmin?'#FDD835':'#A8C800', utCol=u=>u==null?'#555':u>1?'#EF4444':u>=.85?'#A8C800':u>=.6?'#FDD835':'#8AB4F8';
   const lp=c=>{ const cost=Lb[c].cost||Lb[c].hrs*rate; return INV[c]&&cost?cost/INV[c]*100:null; }, ut=c=>Lb[c].avail?Lb[c].used/Lb[c].avail:null;
   h+=`<div class="kp-2"><div class="tr-card"><div class="tr-head"><h3>Labour % of invoiced</h3></div><div class="iv-note">WorkflowMax timesheet hours × $${rate}/h ÷ invoiced. Green band = target ${pmin}–${pmax}%.</div>
-      ${COLS.map(c=>gauge(c==='National'?'<b>National</b>':c,lp(c),70,[pmin,pmax],lpC(lp(c)),lp(c)==null?'—':Math.round(lp(c))+'%')).join('')}</div>
+      ${COLS.map(c=>`<div class="kp-gclick" onclick="kpLab('${c}')" title="Show ${c} month by month">`+gauge(c==='National'?'<b>National</b>':c,lp(c),70,[pmin,pmax],lpC(lp(c)),lp(c)==null?'—':Math.round(lp(c))+'%')+'</div>').join('')}</div>
     <div class="tr-card"><div class="tr-head"><h3>Crew utilisation</h3></div><div class="iv-note">Crew-days on jobs ÷ crew-days available (weekdays, after leave and training). Green band = 85–100%.</div>
       ${COLS.map(c=>gauge(c==='National'?'<b>National</b>':c,ut(c),1.2,[.85,1],utCol(ut(c)),ut(c)==null?'—':Math.round(ut(c)*100)+'%')).join('')}</div></div>`;
   // ── invoiced vs labour cost, month by month (national)
   { const m12b=[]; for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); m12b.push([d.getFullYear(),d.getMonth()]); }
-    const rows=m12b.map(([y,m])=>{ const ym=y+'-'+String(m+1).padStart(2,'0'); let inv=0,hrs=0,cost=0; BRS.concat(['Unassigned']).forEach(b=>{ inv+=wm(b,ym,'inv'); hrs+=wm(b,ym,'hrs'); cost+=wm(b,ym,'cost'); }); return {y,m,inv,lab:cost||hrs*rate,hrs}; });
+    const LB=KP.lb||'National', LBs=LB==='National'?BRS.concat(['Unassigned']):[LB];
+    const rows=m12b.map(([y,m])=>{ const ym=y+'-'+String(m+1).padStart(2,'0'); let inv=0,hrs=0,cost=0; LBs.forEach(b=>{ inv+=wm(b,ym,'inv'); hrs+=wm(b,ym,'hrs'); cost+=wm(b,ym,'cost'); }); return {y,m,inv,lab:cost||hrs*rate,hrs}; });
     const Wd=1000,Hd=250,Lm=58,Rm=44,T=14,B=28,cw=(Wd-Lm-Rm)/12, mx=Math.max(1,...rows.map(r=>Math.max(r.inv,r.lab))), step=[1e4,2.5e4,5e4,1e5,2.5e5,5e5,1e6].find(q=>mx/q<=5)||2.5e6, top=Math.ceil(mx/step)*step, yv=v=>T+(Hd-T-B)*(1-v/top), yp=q=>T+(Hd-T-B)*(1-Math.min(q,80)/80);
     let g=`<rect x="${Lm}" y="${yp(pmax)}" width="${Wd-Lm-Rm}" height="${yp(pmin)-yp(pmax)}" fill="rgba(168,200,0,.08)"/>`;
     for(let v=0;v<=top;v+=step) g+=`<line x1="${Lm}" x2="${Wd-Rm}" y1="${yv(v)}" y2="${yv(v)}" stroke="rgba(255,255,255,.06)"/><text x="${Lm-8}" y="${yv(v)+4}" text-anchor="end">${v>=1e6?'$'+(v/1e6)+'M':'$'+Math.round(v/1e3)+'k'}</text>`;
     [0,20,40,60,80].forEach(q=>{ g+=`<text x="${Wd-Rm+6}" y="${yp(q)+4}">${q}%</text>`; });
     let path='',pen=false;
-    rows.forEach((r,i)=>{ const x=Lm+i*cw, bw=cw*.34;
-      if(r.inv) g+=`<rect x="${x+cw*.14}" y="${yv(r.inv)}" width="${bw}" height="${yv(0)-yv(r.inv)}" fill="#A8C800" opacity=".85"><title>${MONTHS[r.m]} ${r.y}: invoiced ${_fmtK(r.inv)}</title></rect>`;
-      if(r.lab) g+=`<rect x="${x+cw*.52}" y="${yv(r.lab)}" width="${bw}" height="${yv(0)-yv(r.lab)}" fill="#EF6C00" opacity=".85"><title>${MONTHS[r.m]} ${r.y}: labour ${_fmtK(r.lab)} (${Math.round(r.hrs).toLocaleString('en-NZ')} h)</title></rect>`;
-      const q=r.inv&&r.lab?r.lab/r.inv*100:null; if(q!=null){ const cx=x+cw/2, cy=yp(q); path+=(pen?'L':'M')+cx.toFixed(1)+' '+cy.toFixed(1); pen=true; g+=`<circle cx="${cx}" cy="${cy}" r="4.5" fill="${lpC(q)}" stroke="#111"><title>${MONTHS[r.m]}: labour ${Math.round(q)}% of invoiced</title></circle>`; } else pen=false;
+    rows.forEach((r,i)=>{ const x=Lm+i*cw, bw=cw*.34, ymk=r.y+'-'+String(r.m+1).padStart(2,'0');
+      g+=`<rect x="${x}" y="${T}" width="${cw}" height="${Hd-T-B}" fill="transparent" style="cursor:pointer" onclick="kpLabMonth('${ymk}')"><title>Click for ${MONTHS[r.m]} ${r.y} by branch</title></rect>`;
+      if(r.inv) g+=`<rect pointer-events="none" x="${x+cw*.14}" y="${yv(r.inv)}" width="${bw}" height="${yv(0)-yv(r.inv)}" fill="#A8C800" opacity=".85"><title>${MONTHS[r.m]} ${r.y}: invoiced ${_fmtK(r.inv)}</title></rect>`;
+      if(r.lab) g+=`<rect pointer-events="none" x="${x+cw*.52}" y="${yv(r.lab)}" width="${bw}" height="${yv(0)-yv(r.lab)}" fill="#EF6C00" opacity=".85"><title>${MONTHS[r.m]} ${r.y}: labour ${_fmtK(r.lab)} (${Math.round(r.hrs).toLocaleString('en-NZ')} h)</title></rect>`;
+      const q=r.inv&&r.lab?r.lab/r.inv*100:null; if(q!=null){ const cx=x+cw/2, cy=yp(q); path+=(pen?'L':'M')+cx.toFixed(1)+' '+cy.toFixed(1); pen=true; g+=`<circle pointer-events="none" cx="${cx}" cy="${cy}" r="4.5" fill="${lpC(q)}" stroke="#111"><title>${MONTHS[r.m]}: labour ${Math.round(q)}% of invoiced</title></circle>`; } else pen=false;
       g+=`<text x="${x+cw/2}" y="${Hd-9}" text-anchor="middle">${MONTHS[r.m].slice(0,3)}${r.m===0||i===0?' '+String(r.y).slice(2):''}</text>`; });
     g=g+`<path d="${path}" fill="none" stroke="#fff" stroke-width="1.8" stroke-dasharray="5 4" opacity=".7"/>`;
-    h+=`<div class="tr-card"><div class="tr-head"><h3>Invoiced vs labour cost — national, last 12 months</h3></div><div class="tr-key"><span><i style="background:#A8C800"></i>Invoiced (WorkflowMax)</span><span><i style="background:#EF6C00"></i>Labour cost (timesheet hours × $${rate}/h)</span><span><i style="background:#fff;border-radius:50%"></i>Labour % of invoiced (right axis)</span></div><div class="tr-wrap"><svg class="tr-svg" viewBox="0 0 ${Wd} ${Hd}">${g}</svg></div></div>`; }
+    const tI=rows.reduce((t,r)=>t+r.inv,0), tL=rows.reduce((t,r)=>t+r.lab,0), tH=rows.reduce((t,r)=>t+r.hrs,0);
+    h+=`<div class="tr-card" id="kp-lab"><div class="tr-head"><h3>Invoiced vs labour cost — ${LB==='National'?'national':LB}, last 12 months</h3>
+      <div class="tr-seg" style="margin-left:auto">${['National'].concat(BRS).map(c=>`<button class="${LB===c?'on':''}" onclick="kpLab('${c}')" style="${c!=='National'?`border-bottom:2px solid ${BRANCH_COLORS[c]}`:''}">${c}</button>`).join('')}</div></div>
+      <div class="tr-key"><span><i style="background:#A8C800"></i>Invoiced (WorkflowMax)</span><span><i style="background:#EF6C00"></i>Labour cost (timesheet hours × $${rate}/h)</span><span><i style="background:#fff;border-radius:50%"></i>Labour % of invoiced (right axis)</span><span style="color:var(--c-muted)">Click a month for the branch breakdown</span></div>
+      <div class="tr-wrap"><svg class="tr-svg" viewBox="0 0 ${Wd} ${Hd}">${g}</svg></div>
+      <details class="kp-det"${KP.labOpen?' open':''} ontoggle="KP.labOpen=this.open"><summary>Month by month — ${LB}</summary><div class="tr-wrap"><table class="tr-tbl mg-tbl kp-tbl"><thead><tr><th>Month</th><th>Invoiced</th><th>Hours</th><th>Labour cost</th><th>Labour %</th><th>Invoiced per hour</th></tr></thead><tbody>
+      ${rows.slice().reverse().map(r=>{ const q=r.inv&&r.lab?r.lab/r.inv*100:null; return `<tr style="cursor:pointer" onclick="kpLabMonth('${r.y}-${String(r.m+1).padStart(2,'0')}')"><td>${MONTHS[r.m]} ${r.y}</td><td>${K(r.inv)}</td><td>${r.hrs?Math.round(r.hrs).toLocaleString('en-NZ'):'—'}</td><td>${K(r.lab)}</td><td style="color:${lpC(q)};font-weight:700">${q==null?'—':Math.round(q)+'%'}</td><td>${r.hrs&&r.inv?'$'+Math.round(r.inv/r.hrs):'—'}</td></tr>`; }).join('')}
+      <tr class="kp-tot"><td>12 months</td><td>${K(tI)}</td><td>${Math.round(tH).toLocaleString('en-NZ')}</td><td>${K(tL)}</td><td style="color:${lpC(tI?tL/tI*100:null)}">${tI&&tL?Math.round(tL/tI*100)+'%':'—'}</td><td>${tH&&tI?'$'+Math.round(tI/tH):'—'}</td></tr></tbody></table></div></details></div>`; }
   // charts: last 12 months invoiced by branch (WorkflowMax) and work value by type (schedule)
   const m12=[]; for(let i=11;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); m12.push([d.getFullYear(),d.getMonth()]); }
   const bars=(title,series,valFn,note)=>{
@@ -4410,6 +4424,26 @@ function renderMgmtKpi(el){
     <tr><td>Schedule ≠ WorkflowMax last month</td><td class="n"><b class="${mism?'kp-warn':''}">${mism}</b></td><td style="color:var(--c-muted)">Board → click last month's tile</td></tr>
   </tbody></table></div></div></div>`;
   KP.csv=csv; el.innerHTML=h;
+}
+function kpLab(c){ KP.lb=c; KP.labOpen=true; renderMgmt(); setTimeout(()=>{ const e=document.getElementById('kp-lab'); if(e) e.scrollIntoView({behavior:'smooth',block:'start'}); },60); }
+// one month, every branch: invoiced, hours, labour cost, labour %
+function kpLabMonth(ym){
+  const WM=S.wfmMonthly||{}, rate=Number(S.cfg.rate)||0, pmin=Number(S.cfg.pmin)||30, pmax=Number(S.cfg.pmax)||35, nm=MONTHS[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
+  const v=(b,k)=>Number(((WM[b]||{})[ym]||{})[k])||0, col=q=>q==null?'':q>pmax?'#EF4444':q<pmin?'#FDD835':'#A8C800';
+  const rows=MG_BR.concat(['Unassigned']).map(b=>{ const inv=v(b,'inv'), hrs=v(b,'hrs'), lab=v(b,'cost')||hrs*rate; return {b,inv,hrs,lab,n:v(b,'n'),q:inv&&lab?lab/inv*100:null}; }).filter(r=>r.inv||r.hrs);
+  const T={inv:0,hrs:0,lab:0,n:0}; rows.forEach(r=>{ T.inv+=r.inv; T.hrs+=r.hrs; T.lab+=r.lab; T.n+=r.n; }); const tq=T.inv&&T.lab?T.lab/T.inv*100:null;
+  const mx=Math.max(1,...rows.map(r=>Math.max(r.inv,r.lab)));
+  document.getElementById('sec-body').innerHTML=`<h3>${nm} — labour vs invoiced by branch</h3>
+    <div class="iv-note">Labour cost = WorkflowMax timesheet hours × $${rate}/h (Admin → Setup). Target ${pmin}–${pmax}% of invoiced. "Unassigned" = hours on jobs with no branch (yard, training, internal).</div>
+    ${rows.map(r=>`<div style="display:grid;grid-template-columns:120px 1fr 70px;gap:10px;align-items:center;margin:10px 0">
+      <b style="color:${BRANCH_COLORS[r.b]||'var(--c-muted)'}">${r.b}</b>
+      <div><div style="height:12px;background:#A8C800;border-radius:3px;width:${r.inv/mx*100}%" title="Invoiced ${_fmtK(r.inv)}"></div><div style="height:12px;background:#EF6C00;border-radius:3px;margin-top:3px;width:${r.lab/mx*100}%" title="Labour ${_fmtK(r.lab)}"></div></div>
+      <b style="text-align:right;color:${col(r.q)}">${r.q==null?'—':Math.round(r.q)+'%'}</b></div>`).join('')}
+    <table class="iv-tbl" style="margin-top:12px"><thead><tr><th>Branch</th><th class="n">Invoiced</th><th class="n">Invoices</th><th class="n">Hours</th><th class="n">Labour cost</th><th class="n">Labour %</th><th class="n">Invoiced / hour</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr style="cursor:pointer" onclick="document.getElementById('sec-overlay').classList.remove('open');kpLab('${MG_BR.includes(r.b)?r.b:'National'}')"><td>${r.b}</td><td class="n">${_fmtK(r.inv)}</td><td class="n">${r.n||'—'}</td><td class="n">${Math.round(r.hrs).toLocaleString('en-NZ')}</td><td class="n">${_fmtK(r.lab)}</td><td class="n" style="color:${col(r.q)};font-weight:700">${r.q==null?'—':Math.round(r.q)+'%'}</td><td class="n">${r.hrs&&r.inv?'$'+Math.round(r.inv/r.hrs):'—'}</td></tr>`).join('')}
+    <tr style="font-weight:700"><td>National</td><td class="n">${_fmtK(T.inv)}</td><td class="n">${T.n}</td><td class="n">${Math.round(T.hrs).toLocaleString('en-NZ')}</td><td class="n">${_fmtK(T.lab)}</td><td class="n" style="color:${col(tq)}">${tq==null?'—':Math.round(tq)+'%'}</td><td class="n">${T.hrs&&T.inv?'$'+Math.round(T.inv/T.hrs):'—'}</td></tr></tbody></table>
+    <div class="dup-btns"><span style="flex:1;color:var(--c-muted);font-size:12px">Click a branch to see it month by month</span><button class="btn btn-ghost" onclick="document.getElementById('sec-overlay').classList.remove('open')">Close</button></div>`;
+  document.getElementById('sec-body').classList.add('bd-brk'); document.getElementById('sec-overlay').classList.add('open');
 }
 function kpCsv(){
   const q=v=>{ v=v==null?'':String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
@@ -6680,16 +6714,18 @@ function renderRes(){
     const lh=!isExtra&&secInfo[k]&&secInfo[k].lh?lhPeriod(nm,br,days[0],days[days.length-1]):null;
     let r=`<tr class="${isExtra?(hb?'borrow':'extra'):''}"><td class="nm" ${lh?`onclick="openLabourHire('${lh.id}')" style="cursor:pointer" title="Click to change or end this labour hire"`:''}>${_esc(nm)}${lh?`<small style="color:#F59E0B">👷 Labour hire${lh.agency?' · '+_esc(lh.agency):''} · ${_fmtD(lh.start)}–${_fmtD(lh.end)}</small>`:''}${si?`<small style="color:${BRANCH_COLORS[homeBranch(nm)]||'#8AB4F8'}">⇄ from ${homeBranch(nm)} · ${_fmtD(si.start)}–${_fmtD(si.end)}</small>`:''}${isExtra?(hb?`<small style="color:${BRANCH_COLORS[hb]}">borrowed from ${hb}</small>`:'<small>not on any roster</small>'):''}</td>`;
     days.forEach(d=>{
-      const js=(A[k]&&A[k][d])||[];
+      let js=(A[k]&&A[k][d])||[];
       const _ab=absenceOf(nm,d), onLv=_ab==='leave', onTr=_ab==='training';
       const _sec=secondedOn(nm,d), _secAway=_sec&&_sec.to!==br, _notYet=!isExtra&&secInfo[k]&&homeBranch(nm)!==br&&!(_sec&&_sec.to===br);
+      // someone lent to this branch, on a day outside the loan: their home-branch jobs belong on their home branch's grid (v123)
+      const _homeJobs=_notYet?js.filter(j=>j.branch!==br):[]; if(_notYet) js=js.filter(j=>j.branch===br);
       const clash=(js.length+(onLv?1:0)+(onTr?1:0))>1;
       let c='';
       if(onLv){ const _sk=isSick(nm,d), _b=lvBalOf(nm)?lvBalance(nm,d):null, _neg=_b&&(_sk?_b.sl:_b.al)<0;
         c+=`<span class="rs-chip rs-leave ${_sk?'rs-sick':''} ${clash?'rs-clash':''}" ${_neg?`style="outline:2px solid #EF4444" title="No ${_sk?'sick':'annual'} leave left — ${_sk?_b.sl:_b.al} days"`:''}>${_sk?'🤒 Sick':'🏖 Leave'}${_neg?' ⚠':''}</span>`; }
       if(onTr) c+=`<span class="rs-chip rs-train ${clash?'rs-clash':''}">📋 Training</span>`;
       if(_secAway&&!js.length) c+=`<span class="rs-chip rs-sec" title="Allocated to ${_sec.to} ${_fmtD(_sec.start)} – ${_fmtD(_sec.end)}">⇄ ${BR_CODE[_sec.to]||_sec.to}</span>`;
-      if(_notYet&&!js.length) c+=`<span class="rs-free" style="color:#5A5D61" title="Not allocated to ${br} this day">· ${BR_CODE[homeBranch(nm)]||''}</span>`;
+      if(_notYet&&!js.length) c+=`<span class="rs-free" style="color:#5A5D61" title="Back with ${homeBranch(nm)} — not allocated to ${br} this day${_homeJobs.length?' · '+_homeJobs.length+' '+homeBranch(nm)+' job'+(_homeJobs.length>1?'s':''):''}">· ${BR_CODE[homeBranch(nm)]||''}</span>`;
       const jc=rcl[d+'|'+k];
       if(js.length>1) js.sort((a,b)=>((runOf(a,d,k)||{}).n||99)-((runOf(b,d,k)||{}).n||99));   // day run order
       js.forEach(j=>{
