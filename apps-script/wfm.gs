@@ -1112,7 +1112,7 @@ function wfmMonthlyRun_(from, to, dryRun) {
     // includes=wip adds each entry's actual cost (staff cost rate × time) — Pro / Advanced plans only;
     // if WorkflowMax refuses it, carry on without (the app then estimates cost from the labour rate).
     // After a plan upgrade, delete the WFM_NO_WIP script property to try again.
-    let wip = wfmProps_().getProperty('WFM_NO_WIP') !== '1';
+    let wip = wfmProps_().getProperty('WFM_NO_WIP') !== '1', rates = null;
     for (let page = 1; page <= 100; page++) {
       const q = 'timesheets?dateFrom=' + f + '&dateTo=' + t + '&pageSize=1000&page=' + page;
       let list;
@@ -1121,6 +1121,7 @@ function wfmMonthlyRun_(from, to, dryRun) {
         catch (e) { wip = false; wfmProps_().setProperty('WFM_NO_WIP', '1'); wfmLog_('Timesheet cost (wip) not available on this plan — using hours only. ' + e.message); }
       }
       if (!wip) list = wfmList_(wfmGet_(q));
+      if (!wip && !rates) rates = wfmStaffRates_();
       list.forEach(ts => {
         const d = String(ts.date || '').slice(0, 10); if (!d) return;
         const hrs = (Number(ts.time) || 0) / 60; if (!hrs) return;
@@ -1128,6 +1129,7 @@ function wfmMonthlyRun_(from, to, dryRun) {
         add(d.slice(0, 7), b, 'hrs', hrs);
         if (ts.billable) add(d.slice(0, 7), b, 'bill', hrs);
         if (ts.wip) add(d.slice(0, 7), b, 'cost', Number(ts.wip.costAmount) || 0);
+        else if (rates) add(d.slice(0, 7), b, 'cost', hrs * (rates[(ts.staff || {}).uuid] || 0));   // base pay rate × hours (app adds on-costs)
       });
       if (list.length < 1000) break;
     }
@@ -1323,22 +1325,36 @@ function wfmFillRun_(dryRun) {
   } finally { if (!dryRun) lock.releaseLock(); }
 }
 
+/** staff uuid → base pay rate ($/h) from WorkflowMax staff records (cached 6 h). Salaried staff with no rate → 0. */
+function wfmStaffRates_() {
+  const c = CacheService.getScriptCache(), hit = c.get('wfm_rates');
+  if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  const m = {};
+  for (let page = 1; page <= 5; page++) {
+    const l = wfmList_(wfmGet_('staff?pageSize=200&page=' + page));
+    l.forEach(x => { if (x.uuid) m[x.uuid] = Number(x.baseRate) || 0; });
+    if (l.length < 200) break;
+  }
+  try { c.put('wfm_rates', JSON.stringify(m), 21600); } catch (e) {}
+  return m;
+}
+
 /** Actual hours per job from WorkflowMax timesheets (last 365 days), saved on each linked schedule job
  *  (checklist.wfm.actHrs / actDays / actFrom / actTo) for Admin → Staff optimisation. Read-only on WorkflowMax.
  *  Runs nightly; run by hand any time. Pulls timesheets without holding the lock; locks only to write. */
 function wfmJobActuals() {
   const t0 = Date.now(), today = Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd');
   const from = Utilities.formatDate(new Date(Date.now() - 365 * 86400000), WFM.TZ, 'yyyy-MM-dd');
-  const byJob = {};   // uuid → {h, days:{}, f, t}
-  let complete = true;
+  const byJob = {};   // uuid → {h, c, days:{}, f, t}
+  let complete = true; const rates = wfmStaffRates_();
   for (let page = 1; page <= 120; page++) {
     if (Date.now() - t0 > 240000) { complete = false; break; }       // keep well inside Google's 6-minute limit
     const list = wfmList_(wfmGet_('timesheets?dateFrom=' + from + '&dateTo=' + today + '&pageSize=1000&page=' + page));
     list.forEach(ts => {
       const u = ts.job && ts.job.uuid, d = String(ts.date || '').slice(0, 10), h = (Number(ts.time) || 0) / 60;
       if (!u || !d || !h) return;
-      const o = byJob[u] || (byJob[u] = { h: 0, days: {}, f: d, t: d });
-      o.h += h; o.days[d] = 1; if (d < o.f) o.f = d; if (d > o.t) o.t = d;
+      const o = byJob[u] || (byJob[u] = { h: 0, c: 0, days: {}, f: d, t: d });
+      o.h += h; o.c += h * (rates[(ts.staff || {}).uuid] || 0); o.days[d] = 1; if (d < o.f) o.f = d; if (d > o.t) o.t = d;
     });
     if (list.length < 1000) break;
   }
@@ -1352,9 +1368,9 @@ function wfmJobActuals() {
       const o = byJob[u]; if (!o) return;
       const row = book[b].rows[book[b].byWfm[u]]; if (row[14] === 'Y') return;
       let ck = {}; try { ck = JSON.parse(row[17] || '{}'); } catch (e) {}
-      const w = ck.wfm || {}, h = Math.round(o.h * 10) / 10, nd = Object.keys(o.days).length;
-      if (w.actHrs === h && w.actDays === nd && w.actTo === o.t) return;
-      w.actHrs = h; w.actDays = nd; w.actFrom = o.f; w.actTo = o.t; ck.wfm = w;
+      const w = ck.wfm || {}, h = Math.round(o.h * 10) / 10, nd = Object.keys(o.days).length, cst = Math.round(o.c);
+      if (w.actHrs === h && w.actDays === nd && w.actTo === o.t && w.actCost === cst) return;
+      w.actHrs = h; w.actCost = cst; w.actDays = nd; w.actFrom = o.f; w.actTo = o.t; ck.wfm = w;
       row[17] = JSON.stringify(ck); row[20] = new Date().toISOString(); changed = true; n++;
     }));
     if (changed) wfmWriteBook_(ss, book);
