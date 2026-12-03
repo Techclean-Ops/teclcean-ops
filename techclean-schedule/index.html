@@ -1721,6 +1721,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 
 
+
 </head>
 <body>
 <script>try{ if(localStorage.getItem('aops_theme')==='light') document.body.classList.add('light'); }catch(e){}</script>
@@ -2806,7 +2807,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v131-202612040915';
+const APP_VERSION = 'v132-202612041050';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -2863,6 +2864,10 @@ function load(){
     S.leave=BLANK_BRANCH_MAP();
     S.training=BLANK_BRANCH_MAP();
   }
+  // v132: started without this device's saved leave (cache cleared, force overwrite, storage dropped) → forget this tab's
+  // "last synced" copy, so the first sync can't read the empty start as "all leave deleted" and clear the server
+  try{ const _hasLocal=!!localStorage.getItem('aops_v1'); const _cnt=['leave','training'].reduce((a,t)=>a+['Auckland','Wellington','Christchurch'].reduce((x,b)=>x+Object.keys((S[t]||{})[b]||{}).length,0),0);
+    if(!_hasLocal||!_cnt){ sessionStorage.removeItem('aops_abs_base'); _absBaseMem=null; } }catch(e){}
   try{ S.wfmMonthly=JSON.parse(localStorage.getItem('aops_wfm_monthly')||'null'); }catch(e){ S.wfmMonthly=null; }
   try{ S.wfmUnmatched=JSON.parse(localStorage.getItem('aops_wfm_unmatched')||'[]'); }catch(e){ S.wfmUnmatched=[]; }
   try{ S.wfmInvoices=JSON.parse(localStorage.getItem('aops_wfm_invoices')||'[]'); }catch(e){ S.wfmInvoices=[]; }
@@ -5550,13 +5555,19 @@ function connectGS(){
 let _absBaseMem=null;
 function _absBase(){ if(_absBaseMem) return _absBaseMem; try{ _absBaseMem=JSON.parse(sessionStorage.getItem('aops_abs_base')||'null'); }catch(e){ _absBaseMem=null; } return _absBaseMem; }
 function _absBaseWrite(b){ _absBaseMem=b; try{ sessionStorage.setItem('aops_abs_base',JSON.stringify(b)); }catch(e){} }
+const _ABS_KEEP=['__managers','__mgrEmails','__staffmap','__secondments'];
 function _absDelta(type){
   const base=_absBase(); if(!base||!base[type]) return {};          // never synced with v91 yet → server is the truth
   const out={}, cur=S[type]||{};
   ['Auckland','Wellington','Christchurch'].forEach(br=>{
     const c=cur[br]||{}, b=base[type][br]||{}, o={};
     Object.keys(c).forEach(k=>{ const v=JSON.stringify(c[k]); if(v!==b[k]) o[k]=c[k]; });
-    Object.keys(b).forEach(k=>{ if(!(k in c)) o[k]=[]; });       // removed here → clear on the server
+    // removed here → clear on the server. v132 guards: settings keys (managers, emails, name map, secondments) are never
+    // cleared this way, and a branch that has (almost) nothing here while the last synced copy had plenty is an empty
+    // start, not deletions — nothing is cleared for it.
+    const gone=Object.keys(b).filter(k=>!(k in c)&&!_ABS_KEEP.includes(k)), have=Object.keys(c).filter(k=>!k.startsWith('__')).length, had=Object.keys(b).filter(k=>!k.startsWith('__')).length;
+    if(gone.length&&had>=5&&have<=1) console.warn('Leave guard: not clearing',gone.length,type,br,'entries — looks like an empty start');
+    else gone.forEach(k=>{ o[k]=[]; });
     if(Object.keys(o).length) out[br]=o;
   });
   return out;
