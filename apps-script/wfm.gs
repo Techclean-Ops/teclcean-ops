@@ -143,6 +143,12 @@ const SCHED_HEADERS = ['ID','Job No','Class','Site','Value','WFM Hrs','Staff','D
 // OAuth
 // ═════════════════════════════════════════════════════════════════════════════
 function wfmProps_() { return PropertiesService.getScriptProperties(); }
+// v2 tokens: the rotating access / refresh tokens live in User Properties (owner only, not shown on the Script Properties page),
+// so saving that page can't write back an old refresh token and break the connection. Script Properties keep client id / secret / account.
+const WFM_TOK_KEYS = ['WFM_ACCESS_TOKEN', 'WFM_REFRESH_TOKEN', 'WFM_TOKEN_EXPIRES'];
+function wfmTok_() { return PropertiesService.getUserProperties(); }
+function wfmTokGet_(k) { const u = wfmTok_().getProperty(k); return u != null ? u : wfmProps_().getProperty(k); }
+function wfmTokSet_(k, v) { wfmTok_().setProperty(k, v); try { wfmProps_().deleteProperty(k); } catch (e) {} }
 function wfmRedirectUri_() { return ScriptApp.getService().getUrl(); }
 
 /** Called from doGet: ?action=wfmAuth shows the connect link; ?code=… is the OAuth callback. */
@@ -184,9 +190,9 @@ function wfmExchangeCode_(code, state) {
 
 function wfmStoreTokens_(t) {
   const pr = wfmProps_();
-  pr.setProperty('WFM_ACCESS_TOKEN', t.access_token);
-  if (t.refresh_token) pr.setProperty('WFM_REFRESH_TOKEN', t.refresh_token);   // keep the newest refresh token
-  pr.setProperty('WFM_TOKEN_EXPIRES', String(Date.now() + ((t.expires_in || 1800) - 120) * 1000));
+  wfmTokSet_('WFM_ACCESS_TOKEN', t.access_token);
+  if (t.refresh_token) wfmTokSet_('WFM_REFRESH_TOKEN', t.refresh_token);   // keep the newest refresh token
+  wfmTokSet_('WFM_TOKEN_EXPIRES', String(Date.now() + ((t.expires_in || 1800) - 120) * 1000));
   // Account / org id from the JWT (claim name isn't documented, so look for an org-like claim)
   if (!pr.getProperty('WFM_ACCOUNT_ID')) {
     try {
@@ -202,8 +208,8 @@ function wfmStoreTokens_(t) {
 
 function wfmToken_() {
   const pr = wfmProps_();
-  if (Number(pr.getProperty('WFM_TOKEN_EXPIRES') || 0) > Date.now()) return pr.getProperty('WFM_ACCESS_TOKEN');
-  const rt = pr.getProperty('WFM_REFRESH_TOKEN');
+  if (Number(wfmTokGet_('WFM_TOKEN_EXPIRES') || 0) > Date.now()) return wfmTokGet_('WFM_ACCESS_TOKEN');
+  const rt = wfmTokGet_('WFM_REFRESH_TOKEN');
   if (!rt) throw new Error('WorkflowMax not connected — open ?action=wfmAuth');
   const res = UrlFetchApp.fetch(WFM.TOKEN, {
     method: 'post', muteHttpExceptions: true, contentType: 'application/x-www-form-urlencoded',
@@ -212,7 +218,7 @@ function wfmToken_() {
   });
   if (res.getResponseCode() !== 200) throw new Error('Token refresh failed ' + res.getResponseCode() + ' — reconnect via ?action=wfmAuth');
   wfmStoreTokens_(JSON.parse(res.getContentText()));
-  return pr.getProperty('WFM_ACCESS_TOKEN');
+  return wfmTokGet_('WFM_ACCESS_TOKEN');
 }
 function wfmAccountId_() { return wfmProps_().getProperty('WFM_ACCOUNT_ID') || ''; }
 
@@ -224,7 +230,7 @@ function wfmGet_(path) {
     });
     const code = res.getResponseCode();
     if (code === 429) { if (_wfmDeadline && Date.now() > _wfmDeadline) throw new Error('GET ' + path + ' rate-limited (time limit)'); Utilities.sleep(Math.min(30, Number(res.getHeaders()['Retry-After'] || 5)) * 1000); continue; }
-    if (code === 401 && attempt === 0) { wfmProps_().setProperty('WFM_TOKEN_EXPIRES', '0'); continue; }
+    if (code === 401 && attempt === 0) { wfmTokSet_('WFM_TOKEN_EXPIRES', '0'); continue; }
     if (code !== 200) throw new Error('GET ' + path + ' → ' + code + ' ' + res.getContentText().slice(0, 200));
     return JSON.parse(res.getContentText());
   }
@@ -239,7 +245,7 @@ function wfmGetOnce_(path) {
     });
     const code = res.getResponseCode();
     if (code === 429) return null;
-    if (code === 401 && attempt === 0) { wfmProps_().setProperty('WFM_TOKEN_EXPIRES', '0'); continue; }
+    if (code === 401 && attempt === 0) { wfmTokSet_('WFM_TOKEN_EXPIRES', '0'); continue; }
     if (code !== 200) throw new Error('GET ' + path + ' → ' + code + ' ' + res.getContentText().slice(0, 200));
     return JSON.parse(res.getContentText());
   }
@@ -1518,7 +1524,7 @@ function wfmPut_(path, body) {
     const res = UrlFetchApp.fetch(WFM.API + path, { method: 'put', muteHttpExceptions: true, contentType: 'application/json', payload: JSON.stringify(body),
       headers: { Authorization: 'Bearer ' + wfmToken_(), 'account-id': wfmAccountId_(), Accept: 'application/json' } });
     const code = res.getResponseCode();
-    if (code === 401 && attempt === 0) { wfmProps_().setProperty('WFM_TOKEN_EXPIRES', '0'); continue; }
+    if (code === 401 && attempt === 0) { wfmTokSet_('WFM_TOKEN_EXPIRES', '0'); continue; }
     if (code < 200 || code >= 300) throw new Error('PUT ' + path + ' → ' + code + ' ' + res.getContentText().slice(0, 300));
     return res.getContentText();
   }
