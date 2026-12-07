@@ -33,6 +33,7 @@ function doGet(e) {
   if (e.parameter.action === 'register') return json(registerFeed_());
   if (e.parameter.action === 'sds') return json(sdsFeed_());            // v66: hazardous substances register for the ARCP Builder
   if (e.parameter.action === 'arcpJobs') return json(arcpJobs_());       // v66: current / upcoming jobs for the builder's job picker                      // ARCP Builder: training register (tickets only)
+  if (e.parameter.action === 'assessors') return json(assessorsFeed_());   // v67: licensed asbestos assessors by region (schedule + ARCP Builder)
   return json({ok:false, error:'Unknown action'});
 }
 
@@ -155,6 +156,23 @@ function arcpJobs_() {
   }
   out.sort((a, b) => a.d1 < b.d1 ? -1 : a.d1 > b.d1 ? 1 : a.j.localeCompare(b.j));
   return {ok: true, count: out.length, jobs: out};
+}
+/** v67: Licensed asbestos assessors (WorkSafe public register, compiled by region), from the 'Assessors' tab.
+ *  n name, lic licence no, st status, x expiry yyyy-mm-dd, ok licence current (Active and not past expiry),
+ *  co company, ph phone, em email (company / work only — personal webmail never stored), web, rg regions[]. */
+function assessorsFeed_() {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName('Assessors');
+  if (!sh) return {ok: false, error: 'No Assessors tab'};
+  const tz = Session.getScriptTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const rows = sh.getDataRange().getValues(), out = [];
+  const t = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v == null ? '' : v).trim();
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i].map(t); if (!r[0]) continue;
+    out.push({n: r[0], lic: r[1], st: r[2], x: r[3], ok: /^active$/i.test(r[2]) && (!r[3] || r[3] >= today), co: r[4], ph: r[5], em: r[6], web: r[7],
+      rg: r[8].split(',').map(x => x.trim()).filter(Boolean)});
+  }
+  out.sort((a, b) => (a.co || '~').localeCompare(b.co || '~') || a.n.localeCompare(b.n));
+  return {ok: true, source: 'WorkSafe NZ asbestos assessor licence register (compiled by region)', updated: new Date().toISOString(), count: out.length, assessors: out};
 }
 function arcpJob_(want) {
   want = String(want || '').trim().toLowerCase();
