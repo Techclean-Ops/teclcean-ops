@@ -1727,6 +1727,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 
 
+
 </head>
 <body>
 <script>try{ if(localStorage.getItem('aops_theme')==='light') document.body.classList.add('light'); }catch(e){}</script>
@@ -7708,7 +7709,7 @@ function arcpPayload(j){
   const crew=[]; const seen={};
   (_jobWorkDays(j).length?_jobWorkDays(j):[j.start]).forEach(d=>{ getStaffForDay(j,d).split(',').map(x=>x.trim()).filter(Boolean).forEach(n=>{ const k=_nm(n); if(!seen[k]){ seen[k]=1; crew.push(n); } }); });
   const site=String(j.site||'');
-  return { 'Job No':j.jobno||'', 'Site Address':site.split(/\s+-\s+/)[0].trim(), 'Client':j.client||'', 'Branch':j.branch||'',
+  return { 'Job No':j.jobno||'', 'Site Address':site.split(/\s+-\s+/)[0].trim().replace(/[,\s]+$/,''), 'Client':j.client||'', 'Branch':j.branch||'',
     'Class of Work':_arcpClass(j.jclass), 'Client Contact':ck.contact||'', 'Start Date':_nzD(j.start), 'Completion Date':_nzD(j.finish||j.start),
     'Work Scope':w.scope||'', 'Project Manager':ck.manager||w.manager||'', 'WorkSafe Ref':ck.worksafe||w.worksafe||'',
     'Assessor':ck.assessor||'', 'Crew':crew.join(', '), 'Folder No':ck.folder_val||'', 'Schedule Class':j.jclass||'' };

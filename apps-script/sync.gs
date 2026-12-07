@@ -75,7 +75,7 @@ function arcpJob_(want) {
         n = n.trim(); if (n && n !== '__OFF__' && crew.indexOf(n) < 0) crew.push(n); }));
       const site = String(row[3] || '');
       return {
-        'Job No': String(row[1]), 'Site Address': site.split(/\s+-\s+/)[0].trim(), 'Client': String(row[16] || ''), 'Branch': branch,
+        'Job No': String(row[1]), 'Site Address': site.split(/\s+-\s+/)[0].trim().replace(/[,\s]+$/, ''), 'Client': String(row[16] || ''), 'Branch': branch,
         'Class of Work': cls(row[2]), 'Client Contact': ck.contact || '', 'Start Date': nz(row[8]), 'Completion Date': nz(row[9] || row[8]),
         'Work Scope': w.scope || '', 'Project Manager': ck.manager || w.manager || '', 'WorkSafe Ref': ck.worksafe || w.worksafe || '',
         'Assessor': ck.assessor || '', 'Crew': crew.join(', '), 'Folder No': ck.folder_val || '', 'Schedule Class': String(row[2] || '')
