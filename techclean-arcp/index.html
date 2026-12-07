@@ -3680,6 +3680,14 @@ function normPerson(p){
   return o;
 }
 
+/* "2026-12-07T02:24:31.539Z" -> "7/12/2026, 3:24 pm" */
+function nzStamp(v){
+  const d=new Date(v);
+  if(isNaN(d))return String(v);
+  return d.toLocaleDateString('en-NZ')+', '
+    +d.toLocaleTimeString('en-NZ',{hour:'numeric',minute:'2-digit'});
+}
+
 async function loadRegister(){
   const note=el('regNote');
   const ep=(typeof schedEndpoint==='function')?schedEndpoint():'';
@@ -3694,7 +3702,7 @@ async function loadRegister(){
     buildPeople();
     const by={};PEOPLE.forEach(p=>{by[p.b]=(by[p.b]||0)+1;});
     if(note)note.textContent=PEOPLE.length+' people loaded from the schedule'
-      +(d&&d.updated?'  \u00b7  updated '+d.updated:'')+'  \u00b7  '
+      +(d&&d.updated?'  \u00b7  updated '+nzStamp(d.updated):'')+'  \u00b7  '
       +Object.keys(by).sort().map(b=>b+' '+by[b]).join(', ');
   }catch(e){
     if(note)note.textContent='Register not loaded \u2014 check connection. You can still name the crew by hand.';
@@ -3717,13 +3725,11 @@ function applyHandoff(){
   if(!payload){
     try{
       const s=localStorage.getItem('arcp_handoff');
-      if(s){
-        const o=(typeof parseHandover==='function')?parseHandover(s):null;
-        if(handoffFresh(o))payload=s;
-        localStorage.removeItem('arcp_handoff');
-      }
+      if(s&&handoffFresh((typeof parseHandover==='function')?parseHandover(s):null))payload=s;
     }catch(e){}
   }
+  /* the schedule writes the key as well as the link, so clear it either way */
+  try{localStorage.removeItem('arcp_handoff');}catch(e){}
   if(fromLink){
     try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
   }
