@@ -1,6 +1,14 @@
 const SHEET_ID = '1UOabcy7JwNISvqWqFVVWWfEVHfUOogYqVMRZa8ngBIc';
 const MIN_APP_VERSION = 102;   // v61: app v102+ only (each tab tracks its own leave changes — a second tab can't put old leave back) · v60: app v101+ only (leave/sick edits during a sync no longer reverted) · v59: SyncLog sheet (skipped / refused saves) + serverTime for device clock correction · v58: monthly leave & sick email to branch managers (installLeaveMonthly) · v57: absence dates kept as yyyy-mm-dd text (Sheets was turning them into dates) · v56: serves WFM_Invoices + WFM_Jobs to Admin → Work vs invoicing · v55: app v91+ only sends the leave/training/allocation entries it changed — older copies put back stale allocations
 
+// v68 read key: when the Script Property READ_KEY is set, job / staff / money / training data is only served (and syncs only
+// accepted) with ?key= (GET) or "key" (POST) matching it. Until READ_KEY is set nothing changes. SDS and assessor feeds stay open.
+function keyBad_(given) {
+  const k = PropertiesService.getScriptProperties().getProperty('READ_KEY');
+  return !!k && String(given || '') !== k;
+}
+const NEED_KEY = {ok: false, needKey: true, error: 'This device needs the schedule server key — enter it in Setup → Google Sheets connection (Server key).'};
+
 function doPost(e) {
   // One writer at a time — device syncs and the WorkflowMax import share this lock
   const lock = LockService.getScriptLock();
@@ -9,6 +17,7 @@ function doPost(e) {
     const data = JSON.parse(e.postData.contents);
     if (data.action === 'wfmPushDates' && typeof wfmPushDates_ === 'function') return json(wfmPushDates_(data));   // Admin only; push key checked in wfm.gs
     if (data.action === 'sync') {
+      if (keyBad_(data.key)) return json(NEED_KEY);
       // v54: out-of-date copies of the app (open in a browser that hasn't been refreshed) are not allowed to save —
       // on 23 Nov 2026 one overwrote 261 jobs with stale data. They get told to refresh instead.
       const ver = parseInt(String(data.ver || '').replace(/^v/i, ''), 10) || 0;
@@ -23,17 +32,19 @@ function doPost(e) {
 }
 
 function doGet(e) {
+  const p = e.parameter;
   // WorkflowMax connection (only active once the wfm script file is added)
-  if (typeof wfmHandleGet === 'function' && (e.parameter.code || e.parameter.action === 'wfmAuth')) return wfmHandleGet(e);
-  if (e.parameter.action === 'getJobs') return handleGetJobs();
-  if (e.parameter.action === 'hsFeed') return handleHsFeed(e.parameter);   // H&S back end only — needs HS_KEY
-  if (e.parameter.job && !e.parameter.action) return json(arcpJob_(e.parameter.job));   // ARCP Builder: ?job=J015812
-  if (e.parameter.action === 'arcpRequest') return json(arcpRequest_(e.parameter.job));     // schedule: Create ARCP clicked
-  if (e.parameter.action === 'arcpLatest') return json(arcpLatest_());                     // ARCP Builder on opening
-  if (e.parameter.action === 'register') return json(registerFeed_());
-  if (e.parameter.action === 'sds') return json(sdsFeed_());            // v66: hazardous substances register for the ARCP Builder
-  if (e.parameter.action === 'arcpJobs') return json(arcpJobs_());       // v66: current / upcoming jobs for the builder's job picker                      // ARCP Builder: training register (tickets only)
-  if (e.parameter.action === 'assessors') return json(assessorsFeed_());   // v67: licensed asbestos assessors by region (schedule + ARCP Builder)
+  if (typeof wfmHandleGet === 'function' && (p.code || p.action === 'wfmAuth')) return wfmHandleGet(e);
+  if (p.action === 'hsFeed') return handleHsFeed(p);                     // H&S back end only — needs HS_KEY
+  if (p.action === 'sds') return json(sdsFeed_());                        // open: hazardous substances register (no personal data)
+  if (p.action === 'assessors') return json(assessorsFeed_());            // open: WorkSafe public licence register
+  if (keyBad_(p.key)) return json(NEED_KEY);                              // v68: everything below needs the read key once READ_KEY is set
+  if (p.action === 'getJobs') return handleGetJobs();
+  if (p.job && !p.action) return json(arcpJob_(p.job));                   // ARCP Builder: ?job=J015812
+  if (p.action === 'arcpRequest') return json(arcpRequest_(p.job));        // schedule: Create ARCP clicked
+  if (p.action === 'arcpLatest') return json(arcpLatest_());               // ARCP Builder on opening
+  if (p.action === 'register') return json(registerFeed_());               // ARCP Builder: training register (tickets only)
+  if (p.action === 'arcpJobs') return json(arcpJobs_());                   // ARCP Builder: job picker
   return json({ok:false, error:'Unknown action'});
 }
 
