@@ -30,6 +30,7 @@ function doGet(e) {
   if (e.parameter.job && !e.parameter.action) return json(arcpJob_(e.parameter.job));   // ARCP Builder: ?job=J015812
   if (e.parameter.action === 'arcpRequest') return json(arcpRequest_(e.parameter.job));     // schedule: Create ARCP clicked
   if (e.parameter.action === 'arcpLatest') return json(arcpLatest_());                     // ARCP Builder on opening
+  if (e.parameter.action === 'register') return json(registerFeed_());                      // ARCP Builder: training register (tickets only)
   return json({ok:false, error:'Unknown action'});
 }
 
@@ -64,6 +65,42 @@ function arcpSup_(ss, branch, crew) {
     const on = crew.filter(c => list.some(x => nm(x) === nm(c)));
     return on.length === 1 ? on[0] : '';
   } catch (e) { return ''; }
+}
+/** Training register for the ARCP Builder (v64). Read from the 'Training Register' tab of this Sheet.
+ *  Only ticket columns are served — medicals, MOJ / MOE checks, driver licences and 'Other' are never read here,
+ *  even if pasted into the tab. Same shape as the builder's people.js: n name, b branch, r role, s status,
+ *  v values as written, e expiry dates (dd.mm.yyyy, 'BAD' when unreadable), h held (A / B / Supervise removal). */
+const REG_COLS = [   // [header on the tab, key in the builder, kind]
+  ['Site Safe', 'Site Safe', 'exp'], ['First Aid', 'First aid', 'exp'], ['B Class', 'B Class', 'held'], ['A Class', 'A Class', 'held'],
+  ['Supervise', 'Supervise removal', 'held'], ['Face Fit Half', 'Face fit half', 'exp'], ['Face Fit Full', 'Face fit full', 'exp'],
+  ['WAH Basic', 'Heights basic', 'exp'], ['WAH Advanced', 'Heights adv.', 'exp'], ['Confined Space', 'Confined space', 'exp'],
+  ['MEWP', 'MEWP', 'exp'], ['Permit Receiver', 'Permit receiver', 'exp']];
+const REG_HELD = {'B Class': 'B Class removal', 'A Class': 'A Class removal', 'Supervise removal': 'Supervise removal'};
+const REG_SKIP = ['alistair ferens'];   // GM Operations — not removal crew
+function registerFeed_() {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName('Training Register');
+  if (!sh) return {ok: false, error: 'No Training Register tab'};
+  const rows = sh.getDataRange().getValues(), hdr = rows[0].map(h => String(h).trim()), col = h => hdr.indexOf(h);
+  const tz = Session.getScriptTimeZone(), txt = v => v instanceof Date ? Utilities.formatDate(v, tz, 'dd.MM.yyyy') : String(v == null ? '' : v).trim();
+  const out = [];
+  for (let r = 1; r < rows.length; r++) {
+    const row = rows[r], first = txt(row[col('First Name')]), last = txt(row[col('Surname')]);
+    const n = (first + ' ' + last).replace(/\s+/g, ' ').trim();
+    if (!first || REG_SKIP.indexOf(n.toLowerCase()) >= 0) continue;
+    const p = {n: n, b: txt(row[col('Branch')]), r: txt(row[col('Role/Position')]), s: txt(row[col('Employee Status')]), v: {}, e: {}, h: {}};
+    REG_COLS.forEach(([head, key, kind]) => {
+      const i = col(head); if (i < 0) return;
+      const v = txt(row[i]); const blank = !v || v === '.' || /^n\/?a$/i.test(v);
+      if (kind === 'held') { if (REG_HELD[key]) p.h[REG_HELD[key]] = !blank; if (!blank) p.v[key] = v; return; }
+      if (blank) return;
+      p.v[key] = v;
+      const m = /\((\d{2}\.\d{2}\.\d{4})\)/.exec(v) || /^(\d{2}\.\d{2}\.\d{4})$/.exec(v);
+      p.e[key] = m ? m[1] : 'BAD';
+    });
+    ['B Class removal', 'A Class removal', 'Supervise removal'].forEach(k => { if (!(k in p.h)) p.h[k] = false; });
+    out.push(p);
+  }
+  return {ok: true, source: 'TCL-404-2-F003 Training Register (tickets only)', updated: new Date().toISOString(), count: out.length, register: out};
 }
 function arcpJob_(want) {
   want = String(want || '').trim().toLowerCase();
