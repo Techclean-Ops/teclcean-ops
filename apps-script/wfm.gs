@@ -1436,6 +1436,7 @@ function wfmQuotedHours(maxJobs, budgetMs) {
 function wfmInstallActualsTrigger() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'wfmJobActuals').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('wfmJobActuals').timeBased().everyDays(1).atHour(4).inTimezone(WFM.TZ).create();
+  ScriptApp.newTrigger('wfmWorkDays').timeBased().everyDays(1).atHour(3).inTimezone(WFM.TZ).create();
   wfmLog_('Job actual hours: nightly 4am run switched ON');
 }
 
@@ -1459,10 +1460,11 @@ function wfmInstallTrigger() {
   ScriptApp.newTrigger('wfmImport').timeBased().everyMinutes(5).create();
   ScriptApp.newTrigger('wfmDaily').timeBased().everyDays(1).atHour(2).inTimezone(WFM.TZ).create();
   ScriptApp.newTrigger('wfmJobActuals').timeBased().everyDays(1).atHour(4).inTimezone(WFM.TZ).create();
+  ScriptApp.newTrigger('wfmWorkDays').timeBased().everyDays(1).atHour(3).inTimezone(WFM.TZ).create();
   wfmLog_('5-minute WorkflowMax import + daily monthly actuals and timesheet crew fill-in (2am) switched ON');
 }
 function wfmRemoveTrigger() {
-  ScriptApp.getProjectTriggers().filter(t => ['wfmImport', 'wfmMonthly', 'wfmDaily', 'wfmJobActuals'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.getProjectTriggers().filter(t => ['wfmImport', 'wfmMonthly', 'wfmDaily', 'wfmJobActuals', 'wfmWorkDays'].indexOf(t.getHandlerFunction()) >= 0).forEach(t => ScriptApp.deleteTrigger(t));
 }
 /** Lists WorkflowMax job statuses, custom-field names and one recent job's fields — run once to check the names in WFM settings above. */
 function wfmShowSettings() {
@@ -1902,4 +1904,155 @@ function wfmHoursProbe() {
     }
   });
   const msg = out.join('\n'); Logger.log(msg); return msg;
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Work days (v3): who worked on which job each day, from WorkflowMax timesheets — for supervisor licence evidence.
+// 'Work Days' tab: one row per person · date · job (hours summed). Class from the schedule; jobs older than the
+// schedule get it from WorkflowMax (description / Friable ticks / Class field), cached in 'WFM_JobClass'.
+// Daily: re-reads the last 21 days, then backfills older months (newest first) back to WD.FROM, within a time budget.
+// ═════════════════════════════════════════════════════════════════════════════
+const WD = { SHEET: 'Work Days', CLASS_SHEET: 'WFM_JobClass', FROM: '2022-01-01', REFRESH_DAYS: 21 };
+const WD_HEAD = ['Date', 'Staff', 'WFM name', 'Job No', 'Branch', 'Class', 'Hours', 'Job UUID', 'Site'];
+
+function wfmWorkDays() { return wfmWdRun_(240000); }            // daily (from wfmDaily) — up to 4 min
+function wfmWorkDaysBackfill() { return wfmWdRun_(330000); }    // run by hand to speed up history — up to 5.5 min
+function wfmWorkDaysRedo() { wfmProps_().deleteProperty('WFM_WD_NEXT'); return wfmWdRun_(330000); }   // start history again
+
+function wfmWdRun_(budgetMs) {
+  const end = Date.now() + budgetMs, out = { refreshed: '', months: [], rows: 0, lookups: 0, unmatched: 0 };
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const today = Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd');
+  const recentFrom = Utilities.formatDate(new Date(Date.now() - WD.REFRESH_DAYS * 864e5), WFM.TZ, 'yyyy-MM-dd');
+  const ctx = wfmWdContext_(ss);
+  // 1. recent days (timesheets still being entered / corrected)
+  const r = wfmWdFetch_(ctx, recentFrom, today, end);
+  if (r.complete) { wfmWdWrite_(ss, recentFrom, today, r.rows); out.refreshed = recentFrom + '→' + today + ' (' + r.rows.length + ')'; out.rows += r.rows.length; }
+  // 2. history, a month at a time, newest first
+  const pr = wfmProps_();
+  let next = pr.getProperty('WFM_WD_NEXT') || recentFrom.slice(0, 7);
+  while (next !== 'done' && Date.now() < end - 45000) {
+    const f = next + '-01', lastDay = Utilities.formatDate(new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)), 0), WFM.TZ, 'yyyy-MM-dd');
+    const t = lastDay < recentFrom ? lastDay : Utilities.formatDate(new Date(new Date(recentFrom + 'T12:00:00').getTime() - 864e5), WFM.TZ, 'yyyy-MM-dd');
+    const m = wfmWdFetch_(ctx, f, t, end);
+    if (!m.complete) break;                                       // ran out of time — same month next run
+    wfmWdWrite_(ss, f, t, m.rows); out.months.push(next + ' (' + m.rows.length + ')'); out.rows += m.rows.length;
+    const prev = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)) - 2, 1);
+    next = Utilities.formatDate(prev, WFM.TZ, 'yyyy-MM-dd') < WD.FROM ? 'done' : Utilities.formatDate(prev, WFM.TZ, 'yyyy-MM');
+    pr.setProperty('WFM_WD_NEXT', next);
+  }
+  wfmWdSaveClasses_(ss, ctx);
+  out.lookups = ctx.lookups; out.unmatched = Object.keys(ctx.unmatched).length; out.next = next;
+  wfmLog_('Work days: ' + (out.refreshed || 'recent not finished') + (out.months.length ? ' · history ' + out.months.join(', ') : '') + ' · next ' + next);
+  return out;
+}
+
+/** Everything needed to turn a timesheet entry into a row: name matcher, schedule jobs by uuid / job no, class cache. */
+function wfmWdContext_(ss) {
+  const book = wfmReadBook_(ss), byU = {}, byNo = {};
+  WFM.BRANCHES.forEach(b => book[b].rows.forEach(r => {
+    const o = { no: String(r[1] || '').trim(), cls: String(r[2] || '').trim(), branch: b, site: String(r[3] || '').split(/\s+-\s+/)[0].trim().replace(/[,\s]+$/, '') };
+    let u = ''; try { u = (JSON.parse(r[17] || '{}').wfm || {}).uuid || ''; } catch (e) {}
+    if (!u && String(r[0]).indexOf('wfm-') === 0) u = String(r[0]).slice(4);
+    if (u && (!byU[u] || String(r[14]) !== 'Y')) byU[u] = o;
+    if (o.no && (!byNo[o.no.toUpperCase()] || String(r[14]) !== 'Y')) byNo[o.no.toUpperCase()] = o;
+  }));
+  const cache = {}, sh = ss.getSheetByName(WD.CLASS_SHEET);
+  if (sh) sh.getDataRange().getValues().slice(1).forEach(r => { if (r[0]) cache[r[0]] = { no: String(r[1] || ''), cls: String(r[2] || ''), branch: String(r[3] || ''), site: String(r[4] || ''), name: String(r[5] || '') }; });
+  return { match: wfmNameMatcher_(ss), byU: byU, byNo: byNo, cache: cache, added: {}, lookups: 0, unmatched: {} };
+}
+
+/** Job facts for a timesheet's job: schedule first, then the class cache, then one WorkflowMax job lookup (cached). */
+function wfmWdJob_(ctx, u, no, end) {
+  if (u && ctx.byU[u]) return ctx.byU[u];
+  if (no && ctx.byNo[String(no).toUpperCase()]) return ctx.byNo[String(no).toUpperCase()];
+  if (u && ctx.cache[u]) return ctx.cache[u];
+  if (!u || Date.now() > end - 60000) return null;
+  try {
+    const r = wfmGetOnce_('jobs/' + u + '?includes=quotes,custom-fields'); const j = (r && (r.data || r)) || {}; ctx.lookups++;
+    const o = { no: String(j.jobNumber || j.number || no || ''), cls: wfmInternalJob_(j) ? 'Internal' : wfmJobClass_(j), branch: wfmInternalJob_(j) ? '' : wfmBranch_(j),
+      site: String(wfmCF_(j, WFM.CF_ADDRESS) || j.name || '').split(/\s+-\s+/)[0].trim(), name: String(j.name || '') };
+    ctx.cache[u] = o; ctx.added[u] = o; return o;
+  } catch (e) { return null; }
+}
+
+/** Timesheets for [from, to] → rows (person · date · job, hours summed). complete=false if time ran out. */
+function wfmWdFetch_(ctx, from, to, end) {
+  const agg = {};
+  for (let page = 1; page <= 60; page++) {
+    if (Date.now() > end - 30000) return { complete: false, rows: [] };
+    const list = wfmList_(wfmGet_('timesheets?dateFrom=' + from + '&dateTo=' + to + '&pageSize=1000&page=' + page));
+    list.forEach(t => {
+      const d = String(t.date || '').slice(0, 10), mins = Number(t.time) || 0, sf = t.staff || {}, jb = t.job || {};
+      if (!d || mins <= 0) return;
+      const raw = [sf.firstName, sf.lastName].filter(Boolean).join(' ').trim(); if (!raw) return;
+      const nm = ctx.match(sf.firstName, sf.lastName); if (!nm) ctx.unmatched[raw] = 1;
+      const key = d + '|' + (nm || raw) + '|' + (jb.uuid || jb.jobNumber || '');
+      const a = agg[key] || (agg[key] = { d: d, staff: nm || '', raw: raw, u: jb.uuid || '', no: jb.jobNumber || jb.number || '', mins: 0 });
+      a.mins += mins;
+    });
+    if (list.length < 1000) break;
+  }
+  const rows = Object.keys(agg).sort().map(k => {
+    const a = agg[k], j = wfmWdJob_(ctx, a.u, a.no, end) || {};
+    return [a.d, a.staff, a.raw, j.no || a.no, j.branch || '', j.cls || '', Math.round(a.mins / 6) / 10, a.u, j.site || ''];
+  });
+  return { complete: true, rows: rows };
+}
+
+/** Replace the rows for [from, to] in the Work Days tab. */
+function wfmWdWrite_(ss, from, to, rows) {
+  const sh = ss.getSheetByName(WD.SHEET) || ss.insertSheet(WD.SHEET);
+  const v = sh.getDataRange().getValues();
+  const keep = (v.length > 1 && v[0][0] === 'Date' ? v.slice(1) : []).map(r => { const o = r.slice(0, WD_HEAD.length); if (o[0] instanceof Date) o[0] = Utilities.formatDate(o[0], WFM.TZ, 'yyyy-MM-dd'); return o; })
+    .filter(r => r[0] && !(String(r[0]) >= from && String(r[0]) <= to));
+  const all = keep.concat(rows).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1] || a[2]).localeCompare(String(b[1] || b[2])));
+  sh.clearContents();
+  sh.getRange(1, 1, 1, WD_HEAD.length).setValues([WD_HEAD]).setFontWeight('bold');
+  if (all.length) { sh.getRange(2, 1, all.length, 1).setNumberFormat('@'); sh.getRange(2, 1, all.length, WD_HEAD.length).setValues(all); }
+  sh.setFrozenRows(1);
+}
+function wfmWdSaveClasses_(ss, ctx) {
+  const add = Object.keys(ctx.added); if (!add.length) return;
+  const sh = ss.getSheetByName(WD.CLASS_SHEET) || ss.insertSheet(WD.CLASS_SHEET);
+  if (sh.getLastRow() < 1) sh.getRange(1, 1, 1, 6).setValues([['Job UUID', 'Job No', 'Class', 'Branch', 'Site', 'WFM job name']]).setFontWeight('bold');
+  sh.getRange(sh.getLastRow() + 1, 1, add.length, 6).setValues(add.map(u => { const o = ctx.added[u]; return [u, o.no, o.cls, o.branch, o.site, o.name]; }));
+}
+
+/** Adds only the nightly Work Days trigger (3am) — leaves the other WorkflowMax triggers alone. */
+function wfmInstallWorkDaysTrigger() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'wfmWorkDays').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('wfmWorkDays').timeBased().everyDays(1).atHour(3).inTimezone(WFM.TZ).create();
+  return 'Work days trigger on (3am daily)';
+}
+
+/** Feed for Admin → Site days. Day class: A if any job that day is Class A (A, A/B, AB); else B if any is B or Roof; else other.
+ *  No staff param → summary per person. staff=Name → that person's day-by-day evidence. */
+function workDaysFeed_(staff) {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(WD.SHEET);
+  if (!sh) return { ok: false, error: 'No Work Days yet — run wfmWorkDaysBackfill' };
+  const v = sh.getDataRange().getValues().slice(1), tz = WFM.TZ;
+  const isA = c => /^(a|ab|a\/b|a&b)$/i.test(String(c).replace(/\s+/g, '')), isB = c => /^(b|roof)$/i.test(String(c).trim());
+  const rows = v.filter(r => r[0]).map(r => ({ d: r[0] instanceof Date ? Utilities.formatDate(r[0], tz, 'yyyy-MM-dd') : String(r[0]).slice(0, 10),
+    p: String(r[1] || r[2] || '').trim(), m: !!r[1], no: String(r[3] || ''), b: String(r[4] || ''), c: String(r[5] || ''), h: Number(r[6]) || 0, s: String(r[8] || '') }));
+  const prog = (wfmProps_().getProperty('WFM_WD_NEXT') || '');
+  const first = rows.length ? rows[0].d : '';
+  if (staff) {
+    const mine = rows.filter(r => r.p === staff), days = {};
+    mine.forEach(r => { const x = days[r.d] || (days[r.d] = { d: r.d, k: 'O', jobs: [], h: 0 }); x.jobs.push({ no: r.no, c: r.c, b: r.b, s: r.s, h: r.h }); x.h += r.h;
+      if (isA(r.c)) x.k = 'A'; else if (isB(r.c) && x.k !== 'A') x.k = 'B'; });
+    return { ok: true, staff: staff, days: Object.keys(days).sort().map(k => days[k]) };
+  }
+  const yr = Utilities.formatDate(new Date(Date.now() - 365 * 864e5), tz, 'yyyy-MM-dd');
+  const per = {};
+  rows.forEach(r => { if (!r.p) return; const o = per[r.p] || (per[r.p] = { n: r.p, m: r.m, br: {}, days: {} });
+    o.br[r.b] = (o.br[r.b] || 0) + 1; const k = o.days[r.d] || 'O';
+    o.days[r.d] = isA(r.c) ? 'A' : (isB(r.c) && k !== 'A' ? 'B' : k); });
+  const people = Object.keys(per).map(n => { const o = per[n], ds = Object.keys(o.days).sort();
+    const cnt = (k, since) => ds.filter(d => o.days[d] === k && (!since || d >= since)).length;
+    const br = Object.keys(o.br).filter(Boolean).sort((a, b) => o.br[b] - o.br[a])[0] || '';
+    const lastOf = k => { for (let i = ds.length - 1; i >= 0; i--) if (o.days[ds[i]] === k) return ds[i]; return ''; };
+    return { n: n, matched: o.m, branch: br, a: cnt('A'), b: cnt('B'), o: cnt('O'), a12: cnt('A', yr), b12: cnt('B', yr), first: ds[0] || '', last: ds[ds.length - 1] || '', lastA: lastOf('A'), lastB: lastOf('B') }; })
+    .sort((x, y) => y.a - x.a || y.b - x.b || x.n.localeCompare(y.n));
+  return { ok: true, updated: new Date().toISOString(), from: first, historyDone: prog === 'done', historyNext: prog, rows: rows.length, people: people };
 }
