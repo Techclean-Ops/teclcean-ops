@@ -1038,7 +1038,8 @@ document.addEventListener('keydown',e=>{
 // ── LIVE SCHEDULE FETCH FROM GOOGLE SHEETS ────────────────────────────
 async function fetchScheduleFromSheets(){
   try{
-    const res = await fetch(GAS_URL+'?action=getJobs');
+    let _rk=''; try{ _rk=localStorage.getItem('aops_read_key')||''; }catch(e){}   // server key, set in the schedule's Setup (same site)
+    const res = await fetch(GAS_URL+'?action=getJobs'+(_rk?'&key='+encodeURIComponent(_rk):''));
     const data = await res.json();
     if(data.ok && data.jobs && data.jobs.length>0){
       // Convert schedule app format → dashboard RAW_JOBS format
