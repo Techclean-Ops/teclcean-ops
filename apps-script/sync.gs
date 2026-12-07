@@ -27,7 +27,41 @@ function doGet(e) {
   if (typeof wfmHandleGet === 'function' && (e.parameter.code || e.parameter.action === 'wfmAuth')) return wfmHandleGet(e);
   if (e.parameter.action === 'getJobs') return handleGetJobs();
   if (e.parameter.action === 'hsFeed') return handleHsFeed(e.parameter);   // H&S back end only — needs HS_KEY
+  if (e.parameter.job && !e.parameter.action) return json(arcpJob_(e.parameter.job));   // ARCP Builder: ?job=J015812
   return json({ok:false, error:'Unknown action'});
+}
+
+/** ARCP Builder lookup (v63): one job by job number, under the header names the builder recognises,
+ *  dates as dd/mm/yyyy. Read-only. Details kept in the Checklist column (contact, manager, WorkSafe, scope)
+ *  are lifted out so the builder sees them as ordinary columns. Returns {} when the job isn't found. */
+function arcpJob_(want) {
+  want = String(want || '').trim().toLowerCase();
+  if (!want) return {};
+  const ss = SpreadsheetApp.openById(SHEET_ID), tz = Session.getScriptTimeZone();
+  const nz = v => { if (!v) return ''; const d = v instanceof Date ? v : new Date(String(v).slice(0, 10) + 'T12:00:00');
+    return isNaN(d) ? String(v) : Utilities.formatDate(d, tz, 'dd/MM/yyyy'); };
+  const cls = c => { c = String(c || '').trim().toUpperCase(); if (!c) return '';
+    if (/^A\b|^A\/?B$|^AB$/.test(c)) return 'Class A'; if (/^B\b|^ROOF/.test(c)) return 'Class B'; return 'Non-asbestos'; };
+  for (const branch of ['Auckland', 'Wellington', 'Christchurch']) {
+    const sh = ss.getSheetByName(branch); if (!sh) continue;
+    const rows = sh.getDataRange().getValues();
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (String(row[1]).trim().toLowerCase() !== want || row[14] === 'Y') continue;
+      let ck = {}, ov = {}; try { ck = JSON.parse(row[17] || '{}'); } catch (e) {} try { ov = JSON.parse(row[19] || '{}'); } catch (e) {}
+      const w = ck.wfm || {}, crew = [];
+      [String(row[10] || '')].concat(Object.keys(ov).map(k => ov[k])).forEach(s => String(s || '').split(',').forEach(n => {
+        n = n.trim(); if (n && n !== '__OFF__' && crew.indexOf(n) < 0) crew.push(n); }));
+      const site = String(row[3] || '');
+      return {
+        'Job No': String(row[1]), 'Site Address': site.split(/\s+-\s+/)[0].trim(), 'Client': String(row[16] || ''), 'Branch': branch,
+        'Class of Work': cls(row[2]), 'Client Contact': ck.contact || '', 'Start Date': nz(row[8]), 'Completion Date': nz(row[9] || row[8]),
+        'Work Scope': w.scope || '', 'Project Manager': ck.manager || w.manager || '', 'WorkSafe Ref': ck.worksafe || w.worksafe || '',
+        'Assessor': ck.assessor || '', 'Crew': crew.join(', '), 'Folder No': ck.folder_val || '', 'Schedule Class': String(row[2] || '')
+      };
+    }
+  }
+  return {};
 }
 
 function fmtDate(val) {
