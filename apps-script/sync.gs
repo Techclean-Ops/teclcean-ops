@@ -30,7 +30,9 @@ function doGet(e) {
   if (e.parameter.job && !e.parameter.action) return json(arcpJob_(e.parameter.job));   // ARCP Builder: ?job=J015812
   if (e.parameter.action === 'arcpRequest') return json(arcpRequest_(e.parameter.job));     // schedule: Create ARCP clicked
   if (e.parameter.action === 'arcpLatest') return json(arcpLatest_());                     // ARCP Builder on opening
-  if (e.parameter.action === 'register') return json(registerFeed_());                      // ARCP Builder: training register (tickets only)
+  if (e.parameter.action === 'register') return json(registerFeed_());
+  if (e.parameter.action === 'sds') return json(sdsFeed_());            // v66: hazardous substances register for the ARCP Builder
+  if (e.parameter.action === 'arcpJobs') return json(arcpJobs_());       // v66: current / upcoming jobs for the builder's job picker                      // ARCP Builder: training register (tickets only)
   return json({ok:false, error:'Unknown action'});
 }
 
@@ -115,6 +117,44 @@ function registerFeed_() {
     out.push(p);
   }
   return {ok: true, source: 'TCL-404-2-F003 Training Register (tickets only)', updated: new Date().toISOString(), count: out.length, register: out};
+}
+/** v66: Hazardous Substances Register (TCL-402-9-F001) for the ARCP Builder, read from the 'SDS Register' tab.
+ *  p product, x SDS expiry (yyyy-mm-dd), xd expired, f form, un UN class, hsr HSNO approval / group standard,
+ *  c HSNO classification, st storage, h handling, ppe PPE. No personal data. */
+function sdsFeed_() {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName('SDS Register');
+  if (!sh) return {ok: false, error: 'No SDS Register tab'};
+  const rows = sh.getDataRange().getValues(), hdr = rows[0].map(h => String(h).trim()), tz = Session.getScriptTimeZone();
+  const col = re => hdr.findIndex(h => re.test(h)), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const C = {p: col(/^Product/i), x: col(/Expiry/i), f: col(/^Form/i), v: col(/Volume/i), loc: col(/Location of SDS/i), un: col(/^UN class/i),
+    hsr: col(/HSNO approval/i), c: col(/HSNO classification/i), st: col(/Storage location/i), sp: col(/Special storage/i), h: col(/Handling/i), ppe: col(/^PPE/i)};
+  const t = (r, i) => { if (i < 0) return ''; const v = r[i]; return v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v == null ? '' : v).trim(); };
+  const out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i], p = t(r, C.p); if (!p) continue;
+    const x = t(r, C.x), iso = /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : '';
+    out.push({p: p, x: iso || x, xd: !!iso && iso < today, f: t(r, C.f), un: t(r, C.un), hsr: t(r, C.hsr), c: t(r, C.c),
+      st: [t(r, C.st), t(r, C.sp)].filter(Boolean).join(' — '), h: t(r, C.h), ppe: t(r, C.ppe)});
+  }
+  out.sort((a, b) => a.p.localeCompare(b.p));
+  return {ok: true, source: 'TCL-402-9-F001 Hazardous Substances Register', updated: new Date().toISOString(), count: out.length,
+    expired: out.filter(x => x.xd).length, sds: out};
+}
+/** v66: jobs for the builder's picker — not done, finishing within the last 14 days or later. Job no, site, client, branch, dates, class. */
+function arcpJobs_() {
+  const ss = SpreadsheetApp.openById(SHEET_ID), tz = Session.getScriptTimeZone();
+  const from = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), tz, 'yyyy-MM-dd'), out = [];
+  const d = v => v instanceof Date ? Utilities.formatDate(v, tz, 'yyyy-MM-dd') : String(v || '').slice(0, 10);
+  for (const branch of ['Auckland', 'Wellington', 'Christchurch']) {
+    const sh = ss.getSheetByName(branch); if (!sh) continue;
+    sh.getDataRange().getValues().slice(1).forEach(r => {
+      if (!r[1] || r[14] === 'Y' || r[13] === true || r[13] === 'Y' || r[13] === 'TRUE') return;
+      const st = d(r[8]), fi = d(r[9]) || st; if (!st || fi < from) return;
+      out.push({j: String(r[1]), s: String(r[3] || '').split(/\s+-\s+/)[0].trim().replace(/[,\s]+$/, ''), c: String(r[16] || ''), b: branch, d1: st, d2: fi, k: String(r[2] || '')});
+    });
+  }
+  out.sort((a, b) => a.d1 < b.d1 ? -1 : a.d1 > b.d1 ? 1 : a.j.localeCompare(b.j));
+  return {ok: true, count: out.length, jobs: out};
 }
 function arcpJob_(want) {
   want = String(want || '').trim().toLowerCase();
