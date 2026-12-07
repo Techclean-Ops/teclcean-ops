@@ -1627,7 +1627,7 @@ async function pullJob(){
   if(!job){say('Which job? Put the job number in.');return;}
   setSchedEndpoint(ep);
   say('Asking the schedule for '+job+'…');
-  const url=ep+(ep.indexOf('?')>=0?'&':'?')+'job='+encodeURIComponent(job);
+  const url=ep+(ep.indexOf('?')>=0?'&':'?')+'job='+encodeURIComponent(job)+_rk();
   try{
     const r=await fetch(url,{method:'GET',redirect:'follow'});
     if(!r.ok){say('The schedule answered '+r.status+'. Check the web app is deployed for anyone with the link.');return;}
@@ -1674,6 +1674,8 @@ function initPull(){
    tool. Nothing can be passed on the link, so the builder asks the schedule
    what was requested in the last couple of minutes and fills itself. */
 const SCHED_DEFAULT_EP='https://script.google.com/macros/s/AKfycbzohjpVowKufjHj30VTtJMXRCc-lDrXBTM4ou4NKSTaKz6TBYDfxURU0FK0C4Cu-qkz3g/exec';
+/* schedule server key (set in the schedule's Setup on this computer; same site, so shared). Never stored in this file. */
+const _rk=()=>{ try{ const k=localStorage.getItem('aops_read_key')||''; return k?'&key='+encodeURIComponent(k):''; }catch(e){ return ''; } };
 
 /* The schedule names the crew on the job. Match them to the register so the
    cards tick themselves; first names only are matched when unambiguous. */
@@ -1774,7 +1776,7 @@ async function checkLatestRequest(){
   const ep=schedEndpoint();
   if(!ep)return;
   try{
-    const r=await fetch(ep+(ep.indexOf('?')>=0?'&':'?')+'action=arcpLatest',{redirect:'follow'});
+    const r=await fetch(ep+(ep.indexOf('?')>=0?'&':'?')+'action=arcpLatest'+_rk(),{redirect:'follow'});
     if(!r.ok){offerClipboard('The schedule answered '+r.status+'.');return;}
     const data=await r.json();
     const row=(data&&data.jobs&&data.jobs[0])||data;
@@ -3721,7 +3723,7 @@ async function loadRegister(){
   const ep=(typeof schedEndpoint==='function')?schedEndpoint():'';
   if(!ep){if(note)note.textContent='No schedule address set \u2014 name the crew by hand.';return;}
   try{
-    const r=await fetch(ep+(ep.indexOf('?')>=0?'&':'?')+'action=register',{credentials:'omit'});
+    const r=await fetch(ep+(ep.indexOf('?')>=0?'&':'?')+'action=register'+_rk(),{credentials:'omit'});
     if(!r.ok)throw new Error('the schedule answered '+r.status);
     const d=await r.json();
     const arr=(d&&Array.isArray(d.register))?d.register:(Array.isArray(d)?d:[]);
