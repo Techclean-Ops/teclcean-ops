@@ -1937,11 +1937,12 @@ function wfmWdRun_(budgetMs) {
     const m = wfmWdFetch_(ctx, f, t, end);
     if (!m.complete) break;                                       // ran out of time — same month next run
     wfmWdWrite_(ss, f, t, m.rows); out.months.push(next + ' (' + m.rows.length + ')'); out.rows += m.rows.length;
+    try { wfmWdSaveClasses_(ss, ctx); } catch (e) {}
     const prev = new Date(Number(next.slice(0, 4)), Number(next.slice(5, 7)) - 2, 1);
     next = Utilities.formatDate(prev, WFM.TZ, 'yyyy-MM-dd') < WD.FROM ? 'done' : Utilities.formatDate(prev, WFM.TZ, 'yyyy-MM');
     pr.setProperty('WFM_WD_NEXT', next);
   }
-  wfmWdSaveClasses_(ss, ctx);
+  try { wfmWdSaveClasses_(ss, ctx); } catch (e) { wfmLog_('Work days: class cache not saved — ' + e.message); }
   out.lookups = ctx.lookups; out.unmatched = Object.keys(ctx.unmatched).length; out.next = next;
   wfmLog_('Work days: ' + (out.refreshed || 'recent not finished') + (out.months.length ? ' · history ' + out.months.join(', ') : '') + ' · next ' + next);
   return out;
@@ -2000,23 +2001,29 @@ function wfmWdFetch_(ctx, from, to, end) {
   return { complete: true, rows: rows };
 }
 
-/** Replace the rows for [from, to] in the Work Days tab. */
+/** Replace the rows for [from, to] in the Work Days tab. The tab is kept in date order, so that range is one block:
+ *  delete it and write the new rows in its place (reads only the Date column — fast however big the tab gets). */
 function wfmWdWrite_(ss, from, to, rows) {
-  const sh = ss.getSheetByName(WD.SHEET) || ss.insertSheet(WD.SHEET);
-  const v = sh.getDataRange().getValues();
-  const keep = (v.length > 1 && v[0][0] === 'Date' ? v.slice(1) : []).map(r => { const o = r.slice(0, WD_HEAD.length); if (o[0] instanceof Date) o[0] = Utilities.formatDate(o[0], WFM.TZ, 'yyyy-MM-dd'); return o; })
-    .filter(r => r[0] && !(String(r[0]) >= from && String(r[0]) <= to));
-  const all = keep.concat(rows).sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1] || a[2]).localeCompare(String(b[1] || b[2])));
-  sh.clearContents();
-  sh.getRange(1, 1, 1, WD_HEAD.length).setValues([WD_HEAD]).setFontWeight('bold');
-  if (all.length) { sh.getRange(2, 1, all.length, 1).setNumberFormat('@'); sh.getRange(2, 1, all.length, WD_HEAD.length).setValues(all); }
-  sh.setFrozenRows(1);
+  let sh = ss.getSheetByName(WD.SHEET);
+  if (!sh) { sh = ss.insertSheet(WD.SHEET); }
+  if (sh.getLastRow() < 1 || sh.getRange(1, 1).getValue() !== 'Date') { sh.clearContents(); sh.getRange(1, 1, 1, WD_HEAD.length).setValues([WD_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  const n = sh.getLastRow() - 1;
+  const dates = n > 0 ? sh.getRange(2, 1, n, 1).getValues().map(r => r[0] instanceof Date ? Utilities.formatDate(r[0], WFM.TZ, 'yyyy-MM-dd') : String(r[0]).slice(0, 10)) : [];
+  let a = dates.findIndex(d => d >= from); if (a < 0) a = dates.length;          // first row on/after 'from'
+  let b = a; while (b < dates.length && dates[b] <= to) b++;                      // rows a..b-1 are inside the range
+  if (b > a) sh.deleteRows(a + 2, b - a);
+  if (rows.length) {
+    if (a < dates.length - (b - a)) sh.insertRowsBefore(a + 2, rows.length);
+    else { const need = a + 1 + rows.length - sh.getMaxRows(); if (need > 0) sh.insertRowsAfter(sh.getMaxRows(), need); }
+    const rg = sh.getRange(a + 2, 1, rows.length, WD_HEAD.length);
+    sh.getRange(a + 2, 1, rows.length, 1).setNumberFormat('@'); rg.setValues(rows);
+  }
 }
 function wfmWdSaveClasses_(ss, ctx) {
-  const add = Object.keys(ctx.added); if (!add.length) return;
+  const add = Object.keys(ctx.added); if (!add.length) return; const rowsA = add.map(u => ctx.added[u]); ctx.added = {};
   const sh = ss.getSheetByName(WD.CLASS_SHEET) || ss.insertSheet(WD.CLASS_SHEET);
   if (sh.getLastRow() < 1) sh.getRange(1, 1, 1, 6).setValues([['Job UUID', 'Job No', 'Class', 'Branch', 'Site', 'WFM job name']]).setFontWeight('bold');
-  sh.getRange(sh.getLastRow() + 1, 1, add.length, 6).setValues(add.map(u => { const o = ctx.added[u]; return [u, o.no, o.cls, o.branch, o.site, o.name]; }));
+  sh.getRange(sh.getLastRow() + 1, 1, add.length, 6).setValues(add.map((u, k) => { const o = rowsA[k]; return [u, o.no, o.cls, o.branch, o.site, o.name]; }));
 }
 
 /** Adds only the nightly Work Days trigger (3am) — leaves the other WorkflowMax triggers alone. */
