@@ -55,6 +55,16 @@ function arcpLatest_() {
   out['Requested'] = age + ' seconds ago';
   return out;
 }
+/** Site supervisor when the job has none set: the one listed site supervisor (Setup → Job lists) on the crew, if exactly one. */
+function arcpSup_(ss, branch, crew) {
+  try {
+    const ab = ss.getSheetByName('Absences'); if (!ab) return '';
+    const row = ab.getDataRange().getValues().find(r => String(r[0]) === branch && absDate_(r[2]) === '__supervisors');
+    const list = row ? JSON.parse(row[3] || '[]') : [], nm = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const on = crew.filter(c => list.some(x => nm(x) === nm(c)));
+    return on.length === 1 ? on[0] : '';
+  } catch (e) { return ''; }
+}
 function arcpJob_(want) {
   want = String(want || '').trim().toLowerCase();
   if (!want) return {};
@@ -77,7 +87,7 @@ function arcpJob_(want) {
       return {
         'Job No': String(row[1]), 'Site Address': site.split(/\s+-\s+/)[0].trim().replace(/[,\s]+$/, ''), 'Client': String(row[16] || ''), 'Branch': branch,
         'Class of Work': cls(row[2]), 'Client Contact': ck.contact || '', 'Start Date': nz(row[8]), 'Completion Date': nz(row[9] || row[8]),
-        'Work Scope': w.scope || '', 'Project Manager': ck.manager || w.manager || '', 'WorkSafe Ref': ck.worksafe || w.worksafe || '',
+        'Work Scope': w.scope || '', 'Project Manager': ck.manager || w.manager || '', 'Supervisor': ck.supervisor || arcpSup_(ss, branch, crew), 'WorkSafe Ref': ck.worksafe || w.worksafe || '',
         'Assessor': ck.assessor || '', 'Crew': crew.join(', '), 'Folder No': ck.folder_val || '', 'Schedule Class': String(row[2] || '')
       };
     }
