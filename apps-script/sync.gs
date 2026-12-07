@@ -57,14 +57,28 @@ function arcpLatest_() {
   return out;
 }
 /** Site supervisor when the job has none set: the one listed site supervisor (Setup → Job lists) on the crew, if exactly one. */
-function arcpSup_(ss, branch, crew) {
+function arcpSup_(ss, branch, crew, cls) {   // v65: "Name (B)" on the list = B Class supervisor only, never picked for Class A
   try {
     const ab = ss.getSheetByName('Absences'); if (!ab) return '';
     const row = ab.getDataRange().getValues().find(r => String(r[0]) === branch && absDate_(r[2]) === '__supervisors');
-    const list = row ? JSON.parse(row[3] || '[]') : [], nm = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const bOnly = x => /\(\s*B[^)]*\)\s*$/i.test(String(x || '')), clean = x => String(x || '').replace(/\s*\(\s*B[^)]*\)\s*$/i, '');
+    const list = (row ? JSON.parse(row[3] || '[]') : []).filter(x => !(cls === 'Class A' && bOnly(x))).map(clean);
+    const nm = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();
     const on = crew.filter(c => list.some(x => nm(x) === nm(c)));
     return on.length === 1 ? on[0] : '';
   } catch (e) { return ''; }
+}
+/** One-off, run from the editor: set a branch's site supervisor list (same row the app's Setup → Job lists writes). */
+function setSupervisors_(branch, names) {
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName('Absences'), rows = sh.getDataRange().getValues();
+    const i = rows.findIndex((r, k) => k > 0 && String(r[0]) === branch && absDate_(r[2]) === '__supervisors');
+    const val = [branch, 'training', '__supervisors', JSON.stringify(names), new Date().toISOString()];
+    if (i > 0) { sh.getRange(i + 1, 3).setNumberFormat('@'); sh.getRange(i + 1, 1, 1, 5).setValues([val]); }
+    else { sh.getRange(sh.getLastRow() + 1, 3).setNumberFormat('@'); sh.appendRow(val); }
+    return branch + ': ' + names.length;
+  } finally { lock.releaseLock(); }
 }
 /** Training register for the ARCP Builder (v64). Read from the 'Training Register' tab of this Sheet.
  *  Only ticket columns are served — medicals, MOJ / MOE checks, driver licences and 'Other' are never read here,
@@ -124,7 +138,7 @@ function arcpJob_(want) {
       return {
         'Job No': String(row[1]), 'Site Address': site.split(/\s+-\s+/)[0].trim().replace(/[,\s]+$/, ''), 'Client': String(row[16] || ''), 'Branch': branch,
         'Class of Work': cls(row[2]), 'Client Contact': ck.contact || '', 'Start Date': nz(row[8]), 'Completion Date': nz(row[9] || row[8]),
-        'Work Scope': w.scope || '', 'Project Manager': ck.manager || w.manager || '', 'Supervisor': ck.supervisor || arcpSup_(ss, branch, crew), 'WorkSafe Ref': ck.worksafe || w.worksafe || '',
+        'Work Scope': w.scope || '', 'Project Manager': ck.manager || w.manager || '', 'Supervisor': ck.supervisor || arcpSup_(ss, branch, crew, cls(row[2])), 'WorkSafe Ref': ck.worksafe || w.worksafe || '',
         'Assessor': ck.assessor || '', 'Crew': crew.join(', '), 'Folder No': ck.folder_val || '', 'Schedule Class': String(row[2] || '')
       };
     }
