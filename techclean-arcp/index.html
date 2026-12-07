@@ -169,7 +169,7 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
 
   <fieldset><legend>Who is responsible</legend><div class="grid">
     <div><label for="preparedBy">Prepared by (BM / PM)</label><select id="preparedBy"></select></div>
-    <div><label for="supervisor">Site Supervisor</label><select id="supervisor"></select></div>
+    <div><label for="supervisor">Asbestos Supervisor</label><select id="supervisor"></select></div>
   </div>
   <p class="note" style="margin:8px 0 0">Both lists come from the loaded template and filter to the branch above. The supervisor&rsquo;s name prints in every sign-on row; signatures and dates stay blank for signing on site.</p>
   </fieldset>
@@ -1678,19 +1678,34 @@ const SCHED_DEFAULT_EP='https://script.google.com/macros/s/AKfycbzohjpVowKufjHj3
 /* The schedule names the crew on the job. Match them to the register so the
    cards tick themselves; first names only are matched when unambiguous. */
 function applyCrewNames(str){
-  const res={on:[],unmatched:[],ambiguous:[],added:[]};
+  const res={on:[],unmatched:[],ambiguous:[],added:[],visiting:[]};
   if(!str)return res;
   const branch=document.getElementById('branch').value;
-  const roster=(typeof PEOPLE!=='undefined'?PEOPLE:[]).filter(p=>!branch||p.b===branch);
+  const all=(typeof PEOPLE!=='undefined'?PEOPLE:[]);
+  const roster=all.filter(p=>!branch||p.b===branch);
   const low=s=>String(s).toLowerCase().trim();
-  String(str).split(/[,;•\/]|\sand\s/).map(s=>s.trim()).filter(Boolean).forEach(raw=>{
-    const want=low(raw);
-    let hit=roster.filter(p=>low(p.n)===want);
-    if(!hit.length)hit=roster.filter(p=>low(p.n).indexOf(want)===0);     /* "Nick" -> "Nick ..." */
-    if(!hit.length)hit=roster.filter(p=>low(p.n).split(/\s+/).includes(want));
-    if(hit.length===1)res.on.push(hit[0].n);
-    else if(hit.length>1)res.ambiguous.push(raw+' ('+hit.map(p=>p.n).join(' / ')+')');
-    else if(typeof addExtra==='function'&&addExtra(raw))res.added.push(raw);
+  /* nickname aliases removed: no staff names in the public repo; the schedule now sends full names */
+  const ALIAS={};
+  const find=(list,want)=>{
+    let hit=list.filter(p=>low(p.n)===want);
+    if(!hit.length)hit=list.filter(p=>low(p.n).indexOf(want)===0);
+    if(!hit.length)hit=list.filter(p=>low(p.n).split(/\s+/).includes(want));
+    return hit;
+  };
+  String(str).split(/[,;\u2022\/]|\sand\s/).map(s=>s.trim()).filter(Boolean).forEach(raw=>{
+    const want=low(ALIAS[low(raw)]||raw);
+    let hit=find(roster,want);
+    if(hit.length===1){res.on.push(hit[0].n);return;}
+    if(hit.length>1){res.ambiguous.push(raw+' ('+hit.map(p=>p.n).join(' / ')+')');return;}
+    /* not at this branch: look across the whole register before giving up */
+    hit=find(all,want);
+    if(hit.length===1){
+      const v=(typeof addVisiting==='function')?addVisiting(hit[0]):null;
+      if(v){res.visiting.push(hit[0].n+'  \u00b7  '+(hit[0].b||''));return;}
+      res.on.push(hit[0].n);return;
+    }
+    if(hit.length>1){res.ambiguous.push(raw+' ('+hit.map(p=>p.n+' '+p.b).join(' / ')+')');return;}
+    if(typeof addExtra==='function'&&addExtra(raw))res.added.push(raw);
     else res.unmatched.push(raw);
   });
   /* tick the cards that matched */
@@ -1713,7 +1728,7 @@ function useScheduleRow(row,how){
   if(!Object.keys(mapped).length)return 0;
   const n=applyValues(mapped);
   /* the branch has to land before the crew cards exist */
-  let crew={on:[],unmatched:[],ambiguous:[],added:[]};
+  let crew={on:[],unmatched:[],ambiguous:[],added:[],visiting:[]};
   const crewCol=Object.keys(row).find(k=>normKey(k)==='crew');
   if(crewCol)crew=applyCrewNames(row[crewCol]);
   /* after the crew, so an unsent supervisor can be worked out from their tickets */
@@ -1727,6 +1742,8 @@ function useScheduleRow(row,how){
   if(crew.on.length)msg+='<br><span style="color:var(--mute)">crew ticked: '+crew.on.join(', ')+'</span>';
   if(crew.ambiguous.length)msg+='<br><span style="color:var(--red)">more than one match, left unticked: '
     +crew.ambiguous.join('; ').replace(/[<>&]/g,'')+'</span>';
+  if(crew.visiting&&crew.visiting.length)msg+='<br><span style="color:var(--mute)">from another branch: '
+    +crew.visiting.join(', ').replace(/[<>&]/g,'')+'</span>';
   if(crew.added&&crew.added.length)msg+='<br><span style="color:var(--red)">added to the crew but not in the register: '
     +crew.added.join(', ').replace(/[<>&]/g,'')+' \u2014 their B6 tickets are blank</span>';
   if(crew.unmatched.length)msg+='<br><span style="color:var(--red)">could not place: '
@@ -1862,12 +1879,12 @@ function supervisorLine(res){
   if(res.how==='schedule'){
     const flag=registerFlag(res.name);
     if(flag==='notinregister')
-      return '<br><span style="color:var(--red)">Supervisor: '+esc(res.name)
+      return '<br><span style="color:var(--red)">Asbestos Supervisor: '+esc(res.name)
         +' (from the schedule) — not in the training register, check their tickets</span>';
     if(flag==='noticket')
-      return '<br><span style="color:var(--red)">Supervisor: '+esc(res.name)
+      return '<br><span style="color:var(--red)">Asbestos Supervisor: '+esc(res.name)
         +' (from the schedule) — the register does not show them holding Supervise removal</span>';
-    return '<br><span style="color:var(--mute)">Supervisor: '+esc(res.name)+' (from the schedule)</span>';
+    return '<br><span style="color:var(--mute)">Asbestos Supervisor: '+esc(res.name)+' (from the schedule)</span>';
   }
   if(res.how==='ticket')
     return '<br><span style="color:var(--mute)">Supervisor: suggested '+esc(res.name)
@@ -1901,7 +1918,7 @@ const REVIEW=[
    {id:'a2notif',label:'Is the work notifiable?',type:'yesno',def:'Yes'}
  ]},
  {sec:'A6',title:'Key contacts',fields:[
-   {id:'a6sup',label:'Site Supervisor (licensed)',type:'crew'},
+   {id:'a6sup',label:'Asbestos Supervisor (licensed)',type:'crew'},
    {id:'a6sup2',label:'Second Supervisor (if applicable)',type:'crew'},
    {id:'a6hs',label:'Site H&S representative',type:'crew'},
    {id:'a6waste',label:'Waste transport contractor',type:'text'},
@@ -2120,7 +2137,7 @@ function fillReview(doc,R,ctx){
         if(ts.length){ts[0].textContent=val;for(let i=1;i<ts.length;i++)ts[i].textContent='';}}
       else setCell(cs[1],val);
     };
-    sdtRow(/^Site Supervisor \(licensed\)/,R.a6sup);
+    sdtRow(/^(?:Site|Asbestos) Supervisor \(licensed\)/,R.a6sup);
     sdtRow(/^Second Supervisor/,R.a6sup2);
     sdtRow(/^Site H&S representative/,R.a6hs);
     done.push('A6 key contacts');
@@ -2390,7 +2407,7 @@ function fillCoverA1(doc,v){
   const cv=coverTbl(doc);
   if(cv){
     if(v.preparedBy&&setRow(cv,/^Prepared by/,v.preparedBy))n++;
-    if(v.supervisor&&setRow(cv,/^Site Supervisor/,v.supervisor))n++;
+    if(v.supervisor&&setRow(cv,/^(?:Site|Asbestos) Supervisor/,v.supervisor))n++;
     if(v.revIssued&&setRow(cv,/^Revision and date issued/,v.revIssued))n++;
     const cr=findRow(cv,/^Class of work/);
     if(cr){
@@ -2418,7 +2435,7 @@ function fillCoverA1(doc,v){
    and phone, PMs and BMs by branch. Read them out of the loaded template rather
    than keeping a second copy here. */
 function roleTbl(doc){
-  /* three tables start a row with "Branch Manager" or "Site Supervisor"; the one
+  /* three tables start a row with "Branch Manager" or "Supervisor"; the one
      wanted is the A5 name table, whose header row is exactly "Role Name". */
   for(const t of allOf(doc,'tbl')){
     const rows=kidsOf(t,'tr');
@@ -2440,7 +2457,7 @@ function roleOptions(doc){
     }
     return o;
   };
-  out.bm=pick(/^Branch Manager$/);out.pm=pick(/^Project Manager/);out.sup=pick(/^Site Supervisor \(licensed\)/);
+  out.bm=pick(/^Branch Manager$/);out.pm=pick(/^Project Manager/);out.sup=pick(/^(?:Site|Asbestos) Supervisor \(licensed\)/);
   return out;
 }
 /* "Name Surname (CHC · B) · phone" -> "Name Surname" */
@@ -2468,7 +2485,7 @@ function fillNames(doc,o){
   /* dropped at Rev 1.5 — taken out here too, for anyone still on an older template */
   const rt=roleTbl(doc);
   if(rt){const hr=findRow(rt,/^Site H&S representative/);if(hr&&hr.parentNode)hr.parentNode.removeChild(hr);}
-  if(o.supFull&&setComboRow(doc,/^Site Supervisor \(licensed\)/,o.supFull))n++;
+  if(o.supFull&&setComboRow(doc,/^(?:Site|Asbestos) Supervisor \(licensed\)/,o.supFull))n++;
   if(o.bmFull&&setComboRow(doc,/^Branch Manager$/,o.bmFull))n++;
   if(o.prepFull&&setComboRow(doc,/^Project Manager/,o.prepFull))n++;
   for(const t of allOf(doc,'tbl')){
@@ -2479,7 +2496,7 @@ function fillNames(doc,o){
       const cs=kidsOf(row,'tc');
       if(cs.length<2)continue;
       const lab=norm(txt(cs[0]));
-      if(/^Site Supervisor/.test(lab)&&o.sup){if(!norm(txt(cs[1]))){setCell(cs[1],o.sup);n++;}}
+      if(/^(?:Site|Asbestos) Supervisor/.test(lab)&&o.sup){if(!norm(txt(cs[1]))){setCell(cs[1],o.sup);n++;}}
       else if(/^Prepared by \(BM \/ PM\)/.test(lab)&&o.prep){if(!norm(txt(cs[1]))){setCell(cs[1],o.prep);n++;}}
       else if(/^Reviewed by \(Branch Manager\)/.test(lab)&&o.bm){if(!norm(txt(cs[1]))){setCell(cs[1],o.bm);n++;}}
     }
@@ -2999,7 +3016,7 @@ function fillSupervisors(){
 function fillFirstAider(){
   const sel=el('firstAider');if(!sel)return;
   const cur=sel.value,today=new Date();
-  const cand=PEOPLE.filter(p=>p.b===el('branch').value&&picked.has(p.n))
+  const cand=crewForJob(el('branch').value).filter(p=>picked.has(p.n))
     .filter(p=>{
       const e=(p.e||{})['First aid'];
       if(!e)return false;
@@ -3024,6 +3041,15 @@ function addExtra(name,role){
 }
 function crewForJob(branch){
   return PEOPLE.filter(p=>p.b===branch).concat(EXTRA.filter(p=>p.b===branch));
+}
+/* Staff work across branches. A person found in the register under another
+   branch joins this job with their real tickets, marked with their home branch. */
+function addVisiting(p){
+  const b=el('branch').value;
+  if(!p||EXTRA.some(x=>x.n===p.n)||PEOPLE.some(x=>x.n===p.n&&x.b===b))return null;
+  const v=Object.assign({},p,{b:b,home:p.b,visiting:true});
+  EXTRA.push(v);addPersonCard(v,true);
+  return v;
 }
 let CREWBRANCH='';
 function renderCrew(){
@@ -3055,7 +3081,9 @@ function addPersonCard(p,checked){
     const txt=document.createElement('div');
     const nm=document.createElement('div');nm.className='pname';nm.textContent=p.n;
     const rl=document.createElement('div');rl.className='prole';
-    rl.textContent=p.r+(p.s?'  \u00b7  '+p.s:'')+(p.extra?'  \u00b7  not in the register':'');
+    rl.textContent=p.r+(p.s?'  \u00b7  '+p.s:'')
+      +(p.visiting?'  \u00b7  '+((TAG[p.home]||p.home)+' crew'):'')
+      +(p.extra?'  \u00b7  not in the register':'');
     txt.appendChild(nm);txt.appendChild(rl);
     if(f.length){const tg=document.createElement('div');tg.className='tags';
       f.forEach(x=>{const s=document.createElement('span');s.className='tag t-'+x.k;s.textContent=x.label;tg.appendChild(s);});
@@ -3292,7 +3320,7 @@ function refresh(){
   if(el('b6matrix')&&el('b6matrix').checked&&el('b6crew')&&el('b6crew').checked&&!picked.size)
     warn.push('B6 is set to crew only but no crew is selected — the matrix would be empty.');
   if(!el('preparedBy').value)warn.push('No "prepared by" chosen — the cover page and the C8 declaration will be left blank.');
-  if(!el('supervisor').value)warn.push('No Site Supervisor chosen — the nine sign-on rows will be left blank.');
+  if(!el('supervisor').value)warn.push('No Asbestos Supervisor chosen — the nine sign-on rows will be left blank.');
   if(!el('encl').value)warn.push('Enclosure not answered — B11 and the B13 enclosure line will be left blank.');
   if(!el('qtyAsb').value.trim())warn.push('No estimated quantity of asbestos — A2 will be left blank.');
   if(+el('nStages').value>1&&!readStages().length)
