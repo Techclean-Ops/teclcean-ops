@@ -28,12 +28,33 @@ function doGet(e) {
   if (e.parameter.action === 'getJobs') return handleGetJobs();
   if (e.parameter.action === 'hsFeed') return handleHsFeed(e.parameter);   // H&S back end only — needs HS_KEY
   if (e.parameter.job && !e.parameter.action) return json(arcpJob_(e.parameter.job));   // ARCP Builder: ?job=J015812
+  if (e.parameter.action === 'arcpRequest') return json(arcpRequest_(e.parameter.job));     // schedule: Create ARCP clicked
+  if (e.parameter.action === 'arcpLatest') return json(arcpLatest_());                     // ARCP Builder on opening
   return json({ok:false, error:'Unknown action'});
 }
 
 /** ARCP Builder lookup (v63): one job by job number, under the header names the builder recognises,
  *  dates as dd/mm/yyyy. Read-only. Details kept in the Checklist column (contact, manager, WorkSafe, scope)
  *  are lifted out so the builder sees them as ordinary columns. Returns {} when the job isn't found. */
+/** Create ARCP (v63): the schedule records which job was asked for; the builder, on opening, fetches the latest
+ *  request made in the last 2 minutes. Kept in the script cache only (gone after 10 minutes), nothing in the sheet. */
+const ARCP_FRESH_SEC = 120;
+function arcpRequest_(job) {
+  job = String(job || '').trim().slice(0, 40);
+  if (!/^[A-Za-z0-9\/ _-]+$/.test(job)) return {ok: false, error: 'No job number'};
+  CacheService.getScriptCache().put('arcp_latest', JSON.stringify({job: job, at: Date.now()}), 600);
+  return {ok: true};
+}
+function arcpLatest_() {
+  let r = null; try { r = JSON.parse(CacheService.getScriptCache().get('arcp_latest') || 'null'); } catch (e) {}
+  if (!r || !r.job) return {};
+  const age = Math.round((Date.now() - r.at) / 1000);
+  if (age > ARCP_FRESH_SEC) return {};
+  const out = arcpJob_(r.job);
+  if (!out['Job No']) return {};
+  out['Requested'] = age + ' seconds ago';
+  return out;
+}
 function arcpJob_(want) {
   want = String(want || '').trim().toLowerCase();
   if (!want) return {};
