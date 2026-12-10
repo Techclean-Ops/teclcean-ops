@@ -1745,6 +1745,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 
 
+
 </head>
 <body>
 <script>try{ if(localStorage.getItem('aops_theme')==='light') document.body.classList.add('light'); }catch(e){}</script>
@@ -2845,7 +2846,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v154-202612111100';
+const APP_VERSION = 'v155-202612111110';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -4641,6 +4642,7 @@ function renderMgmtKpi(el){
     ${BRS.map(b=>`<div class="mg-tile" style="border-top:3px solid ${BRANCH_COLORS[b]}"><div class="l">${b} · jobs ${_jm.mon}</div><div class="v">${_jm[b]}</div><div class="s">jobs with work this month</div></div>`).join('')}
     <div class="mg-tile" style="border-top:3px solid #A8C800"><div class="l">National · jobs ${_jm.mon}</div><div class="v">${_jm.all}</div><div class="s">all branches</div></div>
     <!--kp-proj-tiles-->
+    <!--kp-pipe-tiles-->
     ${tile('Invoiced · WorkflowMax',K(INV.National),BRS.map(b=>BR_CODE[b]+' '+_fmtK(INV[b])).join(' · '),'inv')}
     ${tile('Work value · schedule',K(WV.National),`${jobRows.length} jobs with work in the period`)}
     ${tile('Open pipeline',K(PV.National),'open jobs, still to invoice')}
@@ -4686,6 +4688,27 @@ function renderMgmtKpi(el){
     csv.push([]);
     h=h.replace('<!--kp-proj-tiles-->',BRS.map(b=>`<div class="mg-tile" style="border-top:3px solid ${BRANCH_COLORS[b]}"><div class="l">${b} · projected ${MN}</div><div class="v">${K(PJ[b].proj)}</div><div class="s">${K(PJ[b].inv)} invoiced so far</div></div>`).join('')
       +`<div class="mg-tile" style="border-top:3px solid #A8C800"><div class="l">National · projected ${MN}</div><div class="v">${K(PJ.National.proj)}</div><div class="s">${K(PJ.National.inv)} invoiced so far</div></div>`);
+  }
+  // ── v155 pipeline ahead: scheduled work value next month and the month after, per branch, plus the whole open pipeline
+  { const nm=[1,2].map(i=>{ const d=new Date(now.getFullYear(),now.getMonth()+i,1); return [d.getFullYear(),d.getMonth()]; });
+    const PA={}; COLS.forEach(c=>PA[c]={m1:0,n1:0,m2:0,open:0,nOpen:0});
+    S.jobs.filter(j=>!j._del&&BRS.includes(j.branch)).forEach(j=>{ const a=j.start&&j.finish||claimedTotal(j)>0?pipelineMonthVal(j,nm[0][0],nm[0][1]):0, b2=j.start&&j.finish||claimedTotal(j)>0?pipelineMonthVal(j,nm[1][0],nm[1][1]):0, op=!j.done?jobOpenVal(j):0;
+      [j.branch,'National'].forEach(c=>{ PA[c].m1+=a; if(a>0.5) PA[c].n1++; PA[c].m2+=b2; if(op>0.5){ PA[c].open+=op; PA[c].nOpen++; } }); });
+    const M1=MONTHS[nm[0][1]], M2=MONTHS[nm[1][1]];
+    h+=`<div class="tr-card"><div class="tr-head"><h3>Pipeline ahead — ${M1} ${nm[0][0]} and total open</h3><span class="mg-sub" style="margin-left:8px">ex GST · from the schedule</span></div>
+      <div class="iv-note">${M1} / ${M2} = scheduled work value falling in that month (jobs pro rata by working days; jobs with progress claims spread what's left to claim). Total open pipeline = every open job's value still to invoice (value less claims), scheduled or not.</div>
+      <div class="tr-wrap"><table class="tr-tbl mg-tbl kp-tbl"><thead><tr><th></th>${COLS.map(c=>`<th style="${c==='National'?'color:var(--c-white)':`color:${BRANCH_COLORS[c]}`}">${c==='National'?'National':BR_CODE[c]}</th>`).join('')}</tr></thead><tbody>
+      <tr class="kp-tot"><td>${M1} ${nm[0][0]} pipeline</td>${COLS.map(c=>`<td class="${c==='National'?'kp-nat':''}" style="color:#A8C800">${K(PA[c].m1)}</td>`).join('')}</tr>
+      <tr class="kp-sub"><td>jobs with work in ${M1}</td>${COLS.map(c=>`<td class="${c==='National'?'kp-nat':''}">${PA[c].n1||'—'}</td>`).join('')}</tr>
+      <tr><td>${M2} ${nm[1][0]} pipeline</td>${COLS.map(c=>`<td class="${c==='National'?'kp-nat':''}">${K(PA[c].m2)}</td>`).join('')}</tr>
+      <tr class="kp-tot"><td>Total open pipeline</td>${COLS.map(c=>`<td class="${c==='National'?'kp-nat':''}" style="color:#A8C800">${K(PA[c].open)}</td>`).join('')}</tr>
+      <tr class="kp-sub"><td>open jobs</td>${COLS.map(c=>`<td class="${c==='National'?'kp-nat':''}">${PA[c].nOpen||'—'}</td>`).join('')}</tr>
+      </tbody></table></div></div>`;
+    csv.push(['Pipeline ahead']); csv.push([''].concat(COLS));
+    [[M1+' pipeline',x=>Math.round(x.m1)],['Jobs with work in '+M1,x=>x.n1],[M2+' pipeline',x=>Math.round(x.m2)],['Total open pipeline',x=>Math.round(x.open)],['Open jobs',x=>x.nOpen]].forEach(([l,f])=>csv.push([l].concat(COLS.map(c=>f(PA[c])))));
+    csv.push([]);
+    h=h.replace('<!--kp-pipe-tiles-->',`<div class="mg-tile" style="border-top:3px solid #8AB4F8"><div class="l">Pipeline · ${M1}</div><div class="v">${K(PA.National.m1)}</div><div class="s">${BRS.map(b=>BR_CODE[b]+' '+_fmtK(PA[b].m1)).join(' · ')}</div></div>`
+      +`<div class="mg-tile" style="border-top:3px solid #8AB4F8"><div class="l">Total open pipeline</div><div class="v">${K(PA.National.open)}</div><div class="s">${BRS.map(b=>BR_CODE[b]+' '+_fmtK(PA[b].open)).join(' · ')}</div></div>`);
   }
   // ── mix: donut (pie) charts
   const donut=(title,parts,cTop,cSub,note)=>{
