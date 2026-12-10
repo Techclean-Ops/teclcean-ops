@@ -2063,3 +2063,18 @@ function workDaysFeed_(staff) {
     .sort((x, y) => y.a - x.a || y.b - x.b || x.n.localeCompare(y.n));
   return { ok: true, updated: new Date().toISOString(), from: first, historyDone: prog === 'done', historyNext: prog, rows: rows.length, people: people };
 }
+
+/** Feed for Admin → Supervisor performance: hours and days per person per job, from the Work Days tab.
+ *  { jobs: { "J015812": { "Meliton De Castro": [hours, days], … } } } — last 18 months. */
+function jobHoursFeed_() {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(WD.SHEET);
+  if (!sh) return { ok: false, error: 'No Work Days yet' };
+  const from = Utilities.formatDate(new Date(Date.now() - 548 * 864e5), WFM.TZ, 'yyyy-MM-dd'), out = {};
+  sh.getDataRange().getValues().slice(1).forEach(r => {
+    const d = r[0] instanceof Date ? Utilities.formatDate(r[0], WFM.TZ, 'yyyy-MM-dd') : String(r[0]).slice(0, 10);
+    const no = String(r[3] || '').trim().toUpperCase(), p = String(r[1] || r[2] || '').trim(), h = Number(r[6]) || 0;
+    if (!no || !p || d < from) return;
+    const j = out[no] || (out[no] = {}), x = j[p] || (j[p] = [0, 0]); x[0] = Math.round((x[0] + h) * 10) / 10; x[1]++;
+  });
+  return { ok: true, from: from, jobs: out };
+}

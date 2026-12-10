@@ -46,6 +46,7 @@ function doGet(e) {
   if (p.action === 'register') return json(registerFeed_());               // ARCP Builder: training register (tickets only)
   if (p.action === 'arcpJobs') return json(arcpJobs_());                   // ARCP Builder: job picker
   if (p.action === 'workDays') return json(workDaysFeed_(p.staff || ''));  // Admin → Site days (licence evidence from timesheets)
+  if (p.action === 'jobHours') return json(jobHoursFeed_());               // Admin → Supervisor performance (who worked each job)
   return json({ok:false, error:'Unknown action'});
 }
 
