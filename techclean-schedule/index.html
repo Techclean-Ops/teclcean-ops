@@ -1742,6 +1742,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 
 
+
 </head>
 <body>
 <script>try{ if(localStorage.getItem('aops_theme')==='light') document.body.classList.add('light'); }catch(e){}</script>
@@ -2842,7 +2843,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v151-202612111030';
+const APP_VERSION = 'v152-202612111100';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -3884,77 +3885,96 @@ function sdCsv(n){ const x=SD.det[n]; if(!Array.isArray(x)) return; const rows=[
   _sdDownload('Site days - '+n+' - '+dsOf(new Date())+'.csv',rows); }
 function sdCsvAll(){ const d=SD.data; if(!d) return; const rows=[['Person','Branch','Class A days','Class B days','Other days','Class A days (12 mo)','Class B days (12 mo)','First day','Last day','Last A day','Last B day']];
   d.people.forEach(p=>rows.push([p.n,p.branch,p.a,p.b,p.o,p.a12,p.b12,p.first,p.last,p.lastA,p.lastB])); _sdDownload('Site days - totals - '+dsOf(new Date())+'.csv',rows); }
-// ── Admin → Dashboard → Supervisor performance (v151): finished jobs per site supervisor — labour hours vs quoted
-// (or allowed from value), labour cost and % of value, days on site vs scheduled, finish vs plan.
-// Supervisor = the job's Site supervisor field → the one listed supervisor on the crew → the listed supervisor with the
-// most WorkflowMax timesheet hours on the job (?action=jobHours, from the Work Days tab).
-const SP={hrs:null,loading:false,err:'',br:'All',per:'6',open:null,sort:'lab'};
-function spLoad(force){ if(!S.gsUrl||SP.loading||(SP.hrs&&!force)) return; SP.loading=true; SP.err='';
-  const k=readKey(); fetch(S.gsUrl+'?action=jobHours'+(k?'&key='+encodeURIComponent(k):'')).then(r=>r.json()).then(d=>{ SP.loading=false;
-    if(d.needKey) SP.err='This device needs the server key.'; else if(!d.ok) SP.err=d.error||'Could not load timesheet hours.'; else SP.hrs=d.jobs||{};
-    if(MG.view==='supperf') renderMgmt(); }).catch(()=>{ SP.loading=false; SP.err='Could not reach the server.'; if(MG.view==='supperf') renderMgmt(); }); }
+// ── Admin → Dashboard → Supervisor performance (v152): jobs worked since 1 Nov (finished and in progress) per site
+// supervisor, on WorkflowMax ACTUAL costs (?action=jobCosts: labour at each person's WorkflowMax cost rate + job cost lines).
+// Supervisor = the job's Site supervisor field → the listed supervisor rostered on the schedule for the most days →
+// (if nobody listed is rostered) the listed supervisor with most timesheet hours. Each job is checked against timesheets.
+const SP={hrs:null,cost:null,loading:0,err:'',br:'All',per:'nov',open:null,sort:'gm',st:'all'};
+function spLoad(force){ if(!S.gsUrl||SP.loading||(SP.hrs&&SP.cost&&!force)) return; SP.loading=2; SP.err='';
+  const k=readKey(), q=k?'&key='+encodeURIComponent(k):'';
+  const get=(a,f)=>fetch(S.gsUrl+'?action='+a+q).then(r=>r.json()).then(d=>{ if(d.needKey) SP.err='This device needs the server key.'; else if(!d.ok) SP.err=(SP.err?SP.err+' ':'')+(d.error||'Could not load '+a+'.'); else f(d); })
+    .catch(()=>{ SP.err='Could not reach the server.'; }).finally(()=>{ SP.loading--; if(MG.view==='supperf') renderMgmt(); });
+  get('jobHours',d=>SP.hrs=d.jobs||{}); get('jobCosts',d=>{ SP.cost=d.jobs||{}; SP.costUpd=d.updated; });
+}
 function spSet(k,v){ SP[k]=v; renderMgmt(); }
-function _spSupOf(j,supAll){
-  const ck=j.checklist||{}; if(ck.supervisor) return {n:ck.supervisor,how:'set on job'};
-  const f=supervisorFor(j); if(f) return {n:f,how:'crew'};
-  const h=SP.hrs&&SP.hrs[String(j.jobno||'').toUpperCase()]; if(h){ let best='',bh=0;
-    Object.keys(h).forEach(p=>{ if(supAll.has(_nm(p))&&h[p][0]>bh){ bh=h[p][0]; best=p; } }); if(best) return {n:best,how:'most hours'}; }
-  return {n:'',how:''};
+function _spSup(j,supAll){
+  const ck=j.checklist||{}, h=(SP.hrs&&SP.hrs[String(j.jobno||'').toUpperCase()])||{};
+  const tsTop=()=>{ let b='',bh=0; Object.keys(h).forEach(p=>{ if(supAll.has(_nm(p))&&h[p][0]>bh){ bh=h[p][0]; b=p; } }); return b; };
+  const hoursOf=n=>{ const k=Object.keys(h).find(p=>_nm(p)===_nm(n)); return k?h[k][0]:0; };
+  let n='',how='';
+  if(ck.supervisor){ n=ck.supervisor; how='set on job'; }
+  else { const cnt={}; _jobWorkDays(j).forEach(d=>getStaffForDay(j,d).split(',').map(x=>x.trim()).filter(Boolean).forEach(p=>{ if(supAll.has(_nm(p))) cnt[p]=(cnt[p]||0)+1; }));
+    const best=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]; if(best){ n=best; how='rostered '+cnt[best]+'d'; } }
+  const top=tsTop(); let chk='';
+  if(!n&&top){ n=top; how='timesheets only'; chk='not rostered on schedule'; }
+  else if(n){ const hn=hoursOf(n); if(!Object.keys(h).length) chk='no timesheets'; else if(!hn) chk='no timesheet hours on this job'; else if(top&&_nm(top)!==_nm(n)&&h[Object.keys(h).find(p=>_nm(p)===_nm(top))][0]>hn*1.5) chk='timesheets: '+top+' did most'; }
+  return {n:n||'Unassigned',how,chk,sh:n?hoursOf(n):0};
 }
 function _spRows(){
-  const R=_nwRate(), pmax=Number(S.cfg.pmax)||35, today=dsOf(new Date());
-  const since=SP.per==='all'?'':dsOf(addD(new Date(),-30.5*Number(SP.per)));
+  const pmax=Number(S.cfg.pmax)||35, R=_nwRate(), today=dsOf(new Date()), C=SP.cost||{};
+  const since=SP.per==='nov'?'2026-11-01':SP.per==='all'?'':dsOf(addD(new Date(),-30.5*Number(SP.per)));
   const supAll=new Set(); MG_BR.forEach(b=>getJobList(b,'supervisors').forEach(x=>supAll.add(_nm(_supName(x)))));
   const rows=[];
   S.jobs.forEach(j=>{ if(j._del||!j.jobno) return; if(SP.br!=='All'&&j.branch!==SP.br) return;
-    const w=(j.checklist&&j.checklist.wfm)||{}, act=_actHrs(j); if(act==null||act<=0) return;
-    const fin=closeoutOf(j)==='finished'||closeoutOf(j)==='invoiced'||!!j.done; const last=w.actTo||j.finish||'';
-    if(!fin&&!(j.finish&&j.finish<dsOf(addD(new Date(),-7)))) return;            // finished, or planned finish over a week ago
-    if(since&&last<since) return;
-    const val=Number(j.val)||0, cost=_actCost(j)||0, q=Number(w.qHrs)||0;
-    const allowed=q>0?q:(val>0&&R.r>0?val*pmax/100/R.r:0), basis=q>0?'quoted':'from value';
-    const sd=Number(j.dur)||(j.start&&j.finish?_jobWorkDays(j).length:0), ad=Number(w.actDays)||0;
-    const late=(w.actTo&&j.finish)?Math.round((new Date(w.actTo)-new Date(j.finish))/864e5):null;
-    const sup=_spSupOf(j,supAll);
-    rows.push({j,sup:sup.n||'Unassigned',how:sup.how,val,cost,act,allowed,basis,hv:allowed?act/allowed-1:null,lab:val?cost/val:null,sd,ad,late});
+    const w=(j.checklist&&j.checklist.wfm)||{}, c=C[String(j.jobno).toUpperCase()];
+    const hrs=c?c.h:(_actHrs(j)||0); if(!(hrs>0)) return;
+    const last=(c&&c.t)||w.actTo||j.finish||''; if(since&&last<since) return;
+    const fin=['finished','invoiced'].includes(closeoutOf(j))||!!j.done;
+    const status=fin?'Finished':(j.finish&&j.finish<dsOf(addD(new Date(),-7))?'Past planned finish':'In progress');
+    if(SP.st==='fin'&&!fin) return; if(SP.st==='open'&&fin) return;
+    const val=Number(j.val)||0, lab=c?c.lab:(Number(w.actCost)||0), oth=c?c.oth:0, tot=c?c.tot:lab, src=c?'WorkflowMax':'est.';
+    const q=Number(w.qHrs)||0, allowed=q>0?q:(val>0&&R.r>0?val*pmax/100/R.r:0);
+    const sd=Number(j.dur)||(j.start&&j.finish?_jobWorkDays(j).length:0), ad=Number(w.actDays)||(SP.hrs&&SP.hrs[String(j.jobno).toUpperCase()]?Math.max(...Object.values(SP.hrs[String(j.jobno).toUpperCase()]).map(x=>x[1])):0);
+    const late=fin&&last&&j.finish?Math.round((new Date(last)-new Date(j.finish))/864e5):null;
+    const sup=_spSup(j,supAll);
+    const gm=val?(val-tot)/val:null, budgetUsed=val?tot/(val*0.6):null, timeUsed=sd?Math.min(ad/sd,1.5):null;
+    rows.push({j,fin,status,sup:sup.n,how:sup.how,chk:sup.chk,sh:sup.sh,val,lab,oth,tot,src,hrs,q,allowed,hv:allowed?hrs/allowed-1:null,labp:val?lab/val:null,gm,budgetUsed,timeUsed,sd,ad,late,last,basis:q>0?'quoted':'from value'});
   });
-  return {rows,R,pmax};
+  return {rows,pmax,R};
 }
 function renderMgmtSupPerf(el){
-  if(!SP.hrs&&!SP.loading&&!SP.err) spLoad();
-  const {rows,R,pmax}=_spRows(), m=v=>'$'+Math.round(v).toLocaleString('en-NZ'), pc=v=>v==null?'—':Math.round(v*100)+'%';
+  if((!SP.hrs||!SP.cost)&&!SP.loading&&!SP.err) spLoad();
+  const {rows,pmax,R}=_spRows(), m=v=>'$'+Math.round(v).toLocaleString('en-NZ'), pc=v=>v==null?'—':Math.round(v*100)+'%';
+  const gmCol=v=>v==null?'':v>=0.40?'#22C55E':v>=0.30?'#FDD835':'#EF4444';
   const labCol=v=>v==null?'':v*100<=pmax?'#22C55E':v*100<=pmax+10?'#FDD835':'#EF4444';
   const hvCol=v=>v==null?'':v<=0.05?'#22C55E':v<=0.15?'#FDD835':'#EF4444';
-  const by={}; rows.forEach(r=>{ const o=by[r.sup]||(by[r.sup]={n:r.sup,jobs:[],val:0,cost:0,act:0,allowed:0,sd:0,ad:0,ontime:0,timed:0,within:0,cmp:0});
-    o.jobs.push(r); o.val+=r.val; o.cost+=r.cost; o.act+=r.act; if(r.allowed){ o.allowed+=r.allowed; o.cmp++; if(r.hv<=0.05) o.within++; }
-    o.sd+=r.sd; o.ad+=r.ad; if(r.late!=null){ o.timed++; if(r.late<=0) o.ontime++; } });
-  const list=Object.values(by).map(o=>Object.assign(o,{lab:o.val?o.cost/o.val:null,hv:o.allowed?(o.act/o.allowed-1):null}))
-    .sort((a,b)=>a.n==='Unassigned'?1:b.n==='Unassigned'?-1:SP.sort==='jobs'?b.jobs.length-a.jobs.length:SP.sort==='hv'?(b.hv||0)-(a.hv||0):(b.lab||0)-(a.lab||0));
-  const tot=rows.reduce((t,r)=>{ t.val+=r.val; t.cost+=r.cost; return t; },{val:0,cost:0});
-  let h=mgViewBar()+`<div class="mg-head"><h2>Supervisor performance</h2><span class="mg-sub">Finished jobs · labour hours &amp; cost vs quote and value</span>
+  const buCol=r=>r.budgetUsed==null||r.timeUsed==null?'':r.budgetUsed<=r.timeUsed+0.05?'#22C55E':r.budgetUsed<=r.timeUsed+0.15?'#FDD835':'#EF4444';
+  const by={}; rows.forEach(r=>{ const o=by[r.sup]||(by[r.sup]={n:r.sup,jobs:[],fin:0,open:0,val:0,tot:0,lab:0,fval:0,ftot:0,flab:0,hrs:0,allowed:0,chk:0});
+    o.jobs.push(r); if(r.fin){ o.fin++; o.fval+=r.val; o.ftot+=r.tot; o.flab+=r.lab; if(r.allowed){ o.hrs+=r.hrs; o.allowed+=r.allowed; } } else o.open++;
+    o.val+=r.val; o.tot+=r.tot; o.lab+=r.lab; if(r.chk) o.chk++; });
+  const list=Object.values(by).map(o=>Object.assign(o,{gm:o.fval?(o.fval-o.ftot)/o.fval:null,labp:o.fval?o.flab/o.fval:null,hv:o.allowed?o.hrs/o.allowed-1:null}))
+    .sort((a,b)=>a.n==='Unassigned'?1:b.n==='Unassigned'?-1:SP.sort==='jobs'?b.jobs.length-a.jobs.length:SP.sort==='hv'?(b.hv||0)-(a.hv||0):(a.gm==null?1:b.gm==null?-1:a.gm-b.gm));
+  const T=rows.filter(r=>r.fin).reduce((t,r)=>{ t.v+=r.val; t.c+=r.tot; t.n++; return t; },{v:0,c:0,n:0});
+  const per=[['nov','Since 1 Nov'],['3','3 mo'],['6','6 mo'],['12','12 mo'],['all','All']];
+  let h=mgViewBar()+`<div class="mg-head"><h2>Supervisor performance</h2><span class="mg-sub">WorkflowMax actual costs · supervisor from the schedule, checked against timesheets</span>
     <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
     <div class="tr-seg">${['All'].concat(MG_BR).map(b=>`<button class="${SP.br===b?'on':''}" onclick="spSet('br','${b}')">${b}</button>`).join('')}</div>
-    <div class="tr-seg">${[['3','3 mo'],['6','6 mo'],['12','12 mo'],['all','All']].map(([v,t])=>`<button class="${SP.per===v?'on':''}" onclick="spSet('per','${v}')">${t}</button>`).join('')}</div>
-    <div class="tr-seg">${[['lab','Labour %'],['hv','Hours over'],['jobs','Jobs']].map(([v,t])=>`<button class="${SP.sort===v?'on':''}" onclick="spSet('sort','${v}')">${t}</button>`).join('')}</div>
-    <button class="btn btn-ghost" onclick="spCsv()">⬇ CSV</button></div></div>`;
-  if(SP.err) h+=`<div class="nw-note" style="color:#FDD835">${_esc(SP.err)} Supervisors are taken from the job and its crew only.</div>`;
-  else if(SP.loading) h+=`<div class="nw-note">Loading timesheet hours…</div>`;
-  h+=`<div class="nw-note">${rows.length} finished jobs · value ${m(tot.val)} · labour ${m(tot.cost)} (${pc(tot.val?tot.cost/tot.val:null)} of value; target ≤ ${pmax}%). Labour cost = ${labBasis()}. Allowed hours = WorkflowMax quoted hours, or where none were quoted, ${pmax}% of the job value ÷ ${'$'+R.r.toFixed(2)}/h.</div>
-  <table class="nw-t nw-l" style="margin-top:6px"><tr><th>Supervisor</th><th style="text-align:right">Jobs</th><th style="text-align:right">Value</th><th style="text-align:right">Labour cost</th><th style="text-align:right">Labour % of value</th><th style="text-align:right">Hours vs allowed</th><th style="text-align:right">Jobs within hours</th><th style="text-align:right">Days on site vs planned</th><th style="text-align:right">Finished on time</th><th></th></tr>`;
+    <div class="tr-seg">${per.map(([v,t])=>`<button class="${SP.per===v?'on':''}" onclick="spSet('per','${v}')">${t}</button>`).join('')}</div>
+    <div class="tr-seg">${[['all','All jobs'],['fin','Finished'],['open','In progress']].map(([v,t])=>`<button class="${SP.st===v?'on':''}" onclick="spSet('st','${v}')">${t}</button>`).join('')}</div>
+    <div class="tr-seg">${[['gm','Margin'],['hv','Hours over'],['jobs','Jobs']].map(([v,t])=>`<button class="${SP.sort===v?'on':''}" onclick="spSet('sort','${v}')">${t}</button>`).join('')}</div>
+    <button class="btn btn-ghost" onclick="spLoad(true);renderMgmt()">↻</button><button class="btn btn-ghost" onclick="spCsv()">⬇ CSV</button></div></div>`;
+  if(SP.err) h+=`<div class="nw-note" style="color:#FDD835">${_esc(SP.err)}</div>`;
+  if(SP.loading) h+=`<div class="nw-note">Loading WorkflowMax costs and timesheets…</div>`;
+  h+=`<div class="nw-note">${rows.length} jobs worked in the period (${T.n} finished). Finished: value ${m(T.v)}, actual cost ${m(T.c)}, margin ${pc(T.v?(T.v-T.c)/T.v:null)} (target 40%). Actual cost = WorkflowMax labour (timesheet hours × each person's WorkflowMax cost rate) + job costs (disposal, materials, hire)${SP.costUpd?' · costs updated '+_esc(String(SP.costUpd).slice(0,16).replace('T',' '))+' UTC':''}. On-costs (${Math.round((_oncost()-1)*100)}%) are not included unless your WorkflowMax cost rates include them.</div>
+  <table class="nw-t nw-l" style="margin-top:6px"><tr><th>Supervisor</th><th style="text-align:right">Finished</th><th style="text-align:right">In progress</th><th style="text-align:right">Value (finished)</th><th style="text-align:right">Actual cost</th><th style="text-align:right">Margin</th><th style="text-align:right">Labour % of value</th><th style="text-align:right">Hours vs allowed</th><th style="text-align:right">Checks</th><th></th></tr>`;
   list.forEach(o=>{ const op=SP.open===o.n;
-    h+=`<tr style="cursor:pointer" onclick="spSet('open',${JSON.stringify(op?null:o.n).replace(/"/g,'&quot;')})" title="Show all of ${_esc(o.n)}'s jobs in this period"><td><b style="text-decoration:underline;text-underline-offset:3px">${_esc(o.n)}</b> <span style="opacity:.6;font-size:11px">${op?'hide jobs':'show jobs'}</span></td><td style="text-align:right">${o.jobs.length}</td><td style="text-align:right">${m(o.val)}</td><td style="text-align:right">${m(o.cost)}</td>
-      <td style="text-align:right;font-weight:bold;color:${labCol(o.lab)}">${pc(o.lab)}</td><td style="text-align:right;font-weight:bold;color:${hvCol(o.hv)}">${o.hv==null?'—':(o.hv>0?'+':'')+Math.round(o.hv*100)+'%'}</td>
-      <td style="text-align:right">${o.cmp?o.within+' / '+o.cmp:'—'}</td><td style="text-align:right">${o.ad} / ${o.sd}</td><td style="text-align:right">${o.timed?o.ontime+' / '+o.timed:'—'}</td><td>${op?'▾':'▸'}</td></tr>`;
-    if(op) h+=`<tr><td colspan="10" style="background:rgba(255,255,255,.03)"><table class="nw-t nw-l"><tr><th>Job</th><th>Site</th><th>Class</th><th>Finished</th><th style="text-align:right">Value</th><th style="text-align:right">Hours / allowed</th><th style="text-align:right">Labour</th><th style="text-align:right">Labour %</th><th style="text-align:right">Days / planned</th><th>Finish vs plan</th><th>Supervisor from</th></tr>${
-      o.jobs.sort((a,b)=>String(b.j.checklist&&b.j.checklist.wfm&&b.j.checklist.wfm.actTo||b.j.finish).localeCompare(String(a.j.checklist&&a.j.checklist.wfm&&a.j.checklist.wfm.actTo||a.j.finish))).map(r=>{ const w=r.j.checklist.wfm||{};
-      return `<tr><td>${_esc(r.j.jobno)}</td><td>${_esc(String(r.j.site||'').split(/\s+-\s+/)[0])}</td><td>${_esc(r.j.jclass||'')}</td><td>${_esc(w.actTo||r.j.finish||'')}</td><td style="text-align:right">${m(r.val)}</td>
-      <td style="text-align:right;color:${hvCol(r.hv)}">${r.act} / ${r.allowed?Math.round(r.allowed):'—'} <span style="opacity:.6;font-size:10px">${r.allowed?r.basis:''}</span></td><td style="text-align:right">${m(r.cost)}</td>
-      <td style="text-align:right;color:${labCol(r.lab)}">${pc(r.lab)}</td><td style="text-align:right">${r.ad} / ${r.sd||'—'}</td><td>${r.late==null?'—':r.late>0?`<span style="color:#EF4444">${r.late} days late</span>`:r.late<0?`${-r.late} days early`:'on time'}</td><td style="opacity:.7">${_esc(r.how)}</td></tr>`; }).join('')}</table></td></tr>`; });
-  h+=`</table><div class="nw-note">Green: labour within target (≤ ${pmax}% of value) and hours within 5% of allowed. Amber: up to 10 points / 15% over. Red: beyond that. "Days on site" counts days with WorkflowMax timesheets; "finished on time" compares the last timesheet day with the planned finish. Set a job's Site supervisor to attribute it exactly; otherwise it goes to the one listed supervisor on the crew, or the listed supervisor with the most timesheet hours on it. Change the labour target in Admin → Setup.</div>`;
+    h+=`<tr style="cursor:pointer" onclick="spSet('open',${JSON.stringify(op?null:o.n).replace(/"/g,'&quot;')})" title="Show all of ${_esc(o.n)}'s jobs in this period"><td><b style="text-decoration:underline;text-underline-offset:3px">${_esc(o.n)}</b> <span style="opacity:.6;font-size:11px">${op?'hide jobs':'show jobs'}</span></td>
+      <td style="text-align:right">${o.fin}</td><td style="text-align:right">${o.open}</td><td style="text-align:right">${m(o.fval)}</td><td style="text-align:right">${m(o.ftot)}</td>
+      <td style="text-align:right;font-weight:bold;color:${gmCol(o.gm)}">${pc(o.gm)}</td><td style="text-align:right;color:${labCol(o.labp)}">${pc(o.labp)}</td>
+      <td style="text-align:right;color:${hvCol(o.hv)}">${o.hv==null?'—':(o.hv>0?'+':'')+Math.round(o.hv*100)+'%'}</td><td style="text-align:right">${o.chk?`<span style="color:#FDD835">⚠ ${o.chk}</span>`:'✓'}</td><td>${op?'▾':'▸'}</td></tr>`;
+    if(op) h+=`<tr><td colspan="10" style="background:rgba(255,255,255,.03)"><table class="nw-t nw-l"><tr><th>Job</th><th>Site</th><th>Class</th><th>Status</th><th>Last day</th><th style="text-align:right">Value</th><th style="text-align:right">Labour</th><th style="text-align:right">Other costs</th><th style="text-align:right">Actual cost</th><th style="text-align:right">Margin</th><th style="text-align:right">Hours / allowed</th><th style="text-align:right">Days / planned</th><th>Budget vs time</th><th>Supervisor check</th></tr>${
+      o.jobs.sort((a,b)=>String(b.last).localeCompare(String(a.last))).map(r=>`<tr><td>${_esc(r.j.jobno)}</td><td>${_esc(String(r.j.site||'').split(/\s+-\s+/)[0])}</td><td>${_esc(r.j.jclass||'')}</td>
+      <td>${r.fin?'Finished':`<span style="color:#60A5FA">${r.status}</span>`}${r.fin&&r.late!=null?(r.late>0?` <span style="color:#EF4444">(${r.late}d late)</span>`:r.late<0?` <span style="opacity:.7">(${-r.late}d early)</span>`:''):''}</td><td>${_esc(r.last)}</td>
+      <td style="text-align:right">${m(r.val)}</td><td style="text-align:right">${m(r.lab)}</td><td style="text-align:right">${m(r.oth)}</td><td style="text-align:right">${m(r.tot)}${r.src==='est.'?' <span style="opacity:.6;font-size:10px">est.</span>':''}</td>
+      <td style="text-align:right;font-weight:bold;color:${r.fin?gmCol(r.gm):''}">${r.fin?pc(r.gm):'<span style="opacity:.6">to date</span>'}</td>
+      <td style="text-align:right;color:${hvCol(r.hv)}">${r.hrs} / ${r.allowed?Math.round(r.allowed):'—'} <span style="opacity:.6;font-size:10px">${r.allowed?r.basis:''}</span></td><td style="text-align:right">${r.ad} / ${r.sd||'—'}</td>
+      <td style="color:${buCol(r)}">${r.budgetUsed==null?'—':pc(r.budgetUsed)+' of budget'}${r.timeUsed!=null?' · '+pc(r.timeUsed)+' of days':''}</td>
+      <td>${_esc(r.how)}${r.chk?` <span style="color:#FDD835">⚠ ${_esc(r.chk)}</span>`:(r.sh?` <span style="opacity:.7">✓ ${r.sh}h</span>`:'')}</td></tr>`).join('')}</table></td></tr>`; });
+  h+=`</table><div class="nw-note"><b>Margin</b> (finished jobs): green 40%+ (your pricing target), amber 30–40%, red under 30%. <b>Budget vs time</b>: actual cost so far as a share of the cost budget (60% of value), against days on site as a share of planned days — green when cost is keeping pace with time, red when it's running more than 15 points ahead. <b>Hours vs allowed</b>: WorkflowMax quoted hours, or ${pmax}% of value ÷ $${R.r.toFixed(2)}/h where none were quoted. <b>Supervisor</b>: the job's Site supervisor field, else the listed supervisor rostered on the schedule for the most days; ⚠ marks jobs where the timesheets disagree (supervisor didn't timesheet on it, someone else did most, or not rostered). Set the Site supervisor on the job to fix attribution.</div>`;
   el.innerHTML=h;
 }
-function spCsv(){ const {rows}=_spRows(); const out=[['Supervisor','Supervisor from','Branch','Job','Site','Class','Last day','Value','Actual hours','Allowed hours','Allowed basis','Hours vs allowed %','Labour cost','Labour % of value','Days on site','Planned days','Days late (+) / early (-)']];
-  rows.forEach(r=>{ const w=r.j.checklist.wfm||{}; out.push([r.sup,r.how,r.j.branch,r.j.jobno,String(r.j.site||'').split(/\s+-\s+/)[0],r.j.jclass||'',w.actTo||r.j.finish||'',Math.round(r.val),r.act,r.allowed?Math.round(r.allowed):'',r.allowed?r.basis:'',r.hv==null?'':Math.round(r.hv*100),Math.round(r.cost),r.lab==null?'':Math.round(r.lab*100),r.ad,r.sd,r.late==null?'':r.late]); });
+function spCsv(){ const {rows}=_spRows(); const out=[['Supervisor','How assigned','Check','Branch','Job','Site','Class','Status','Last day','Value','Labour cost','Other costs','Actual cost','Margin %','Hours','Allowed hours','Allowed basis','Days on site','Planned days','Days late (+) / early (-)','Cost source']];
+  rows.forEach(r=>out.push([r.sup,r.how,r.chk,r.j.branch,r.j.jobno,String(r.j.site||'').split(/\s+-\s+/)[0],r.j.jclass||'',r.status,r.last,Math.round(r.val),Math.round(r.lab),Math.round(r.oth),Math.round(r.tot),r.gm==null?'':Math.round(r.gm*100),r.hrs,r.allowed?Math.round(r.allowed):'',r.allowed?r.basis:'',r.ad,r.sd,r.late==null?'':r.late,r.src]));
   _sdDownload('Supervisor performance - '+dsOf(new Date())+'.csv',out); }
 function nwCopy(b){
   const src=document.getElementById('nw-'+b); if(!src) return;
