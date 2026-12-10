@@ -1740,6 +1740,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
 
 
 
+
 </head>
 <body>
 <script>try{ if(localStorage.getItem('aops_theme')==='light') document.body.classList.add('light'); }catch(e){}</script>
@@ -1834,7 +1835,7 @@ body.light #version-tag{color:#4A5560!important;background:#E4E6E9!important}
       <span style="font-weight:800;color:#F0F0F0">Tech</span><span style="font-weight:800;color:#A8C800">Clean</span>
     </div>
   </div>
-  <span class="pill" id="sync-pill">OFFLINE</span>
+  <span class="pill" id="sync-pill" onclick="if(this.textContent==='KEY?')askReadKey()" style="cursor:pointer">OFFLINE</span>
   <div class="spacer"></div>
   <button class="btn btn-ghost btn-sm tb-hide-m" onclick="exportCSV()">↓ CSV</button>
   <button class="btn btn-ghost btn-sm tb-hide-m" onclick="enterTvMode()" title="TV / Kiosk Mode — wall board">📺 TV</button>
@@ -2840,7 +2841,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v149-202612080810';
+const APP_VERSION = 'v150-202612101710';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -5645,6 +5646,28 @@ function readKey(){ try{ return localStorage.getItem('aops_read_key')||''; }catc
 function saveReadKey(quiet){ const el=document.getElementById('gs-key'); if(!el) return; const v=el.value.trim();
   try{ if(v) localStorage.setItem('aops_read_key',v); else localStorage.removeItem('aops_read_key'); }catch(e){}
   if(!quiet){ toast(v?'Server key saved on this device':'Server key cleared'); if(S.gsUrl) doSync(); } }
+// v150: key prompt that works on every screen (phones can't reach Setup → Server key). Opens when the server asks for the key,
+// or when the KEY? pill is tapped.
+function askReadKey(){
+  if(document.getElementById('rk-ov')) return;
+  const ov=document.createElement('div'); ov.id='rk-ov';
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML=`<div style="background:var(--c-surface,#1C1F23);border:1px solid var(--c-border,#333);border-radius:10px;padding:18px;width:100%;max-width:360px;color:var(--c-text,#eee);font-family:inherit">
+    <div style="font-weight:700;font-size:15px;margin-bottom:6px">Server key needed</div>
+    <div style="font-size:12.5px;opacity:.8;margin-bottom:12px">This device needs the schedule's server key to load and save. Ask the admin for it. It's saved on this device only. Your changes are kept here meanwhile.</div>
+    <input id="rk-in" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore
+      style="-webkit-text-security:disc;width:100%;box-sizing:border-box;font-size:16px;padding:10px;border-radius:6px;border:1px solid var(--c-border,#444);background:rgba(255,255,255,.06);color:inherit" placeholder="Type the key">
+    <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin:8px 0 14px;opacity:.85"><input type="checkbox" onchange="document.getElementById('rk-in').style.webkitTextSecurity=this.checked?'none':'disc'"> Show key</label>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-ghost" id="rk-no">Later</button><button class="btn" id="rk-ok" style="background:#A8C800;color:#111;font-weight:700">Save key</button></div></div>`;
+  document.body.appendChild(ov);
+  const inp=document.getElementById('rk-in'); setTimeout(()=>inp.focus(),50);
+  const done=()=>ov.remove();
+  document.getElementById('rk-no').onclick=done;
+  const save=()=>{ const v=inp.value.trim(); if(!v){ inp.focus(); return; } try{ localStorage.setItem('aops_read_key',v); }catch(e){}
+    const k=document.getElementById('gs-key'); if(k) k.value=v; done(); window._keyAsked=0; toast('Server key saved on this device'); if(S.gsUrl) doSync(); };
+  document.getElementById('rk-ok').onclick=save; inp.addEventListener('keydown',e=>{ if(e.key==='Enter') save(); });
+}
 function copyKeyLink(){ const k=readKey(); if(!k){ toast('Save the server key on this device first','err'); return; }
   const url=location.origin+location.pathname+'#ks='+btoa(unescape(encodeURIComponent(k))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   const done=()=>toast('Setup link copied — send it directly to the person (it contains the key)');
@@ -5738,7 +5761,7 @@ async function doSync(silent=false){
     const data=await res.json();
     if(data.needKey){ document.getElementById('sync-pill').textContent='KEY?'; document.getElementById('sync-pill').className='pill';
       const g=document.getElementById('gs-status'); if(g){ g.textContent='⬤ Server key needed — enter it in Setup → Server key'; g.className='gs-status off'; }
-      if(!silent||!window._keyWarned){ window._keyWarned=1; toast('This device needs the server key — Setup → Server key. Your changes are kept here meanwhile.','err'); }
+      if(!window._keyAsked){ window._keyAsked=1; askReadKey(); }
       return; }
     if(data.ok){
       if(_payload.staff){ _staffDirty=false; if(_opsSent){ _staffOps.splice(0,_opsSent); try{ localStorage.setItem('aops_staff_ops',JSON.stringify(_staffOps)); }catch(e){} if(_staffOps.length) _staffDirty=true; } }   // roster change acknowledged by server
