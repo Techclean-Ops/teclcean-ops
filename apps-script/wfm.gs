@@ -2118,9 +2118,18 @@ function wfmJobCosts() {
   });
   try { wfmWdSaveClasses_(ss, ctx); } catch (e) {}
   rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-  const sh = ss.getSheetByName(JC.SHEET) || ss.insertSheet(JC.SHEET);
-  sh.clearContents(); sh.getRange(1, 1, 1, JC_HEAD.length).setValues([JC_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1);
-  if (rows.length) { sh.getRange(2, 9, rows.length, 2).setNumberFormat('@'); sh.getRange(2, 1, rows.length, JC_HEAD.length).setValues(rows); }
+  // save: wait for the WorkflowMax import / syncs to finish with the sheet (same lock), and retry if Sheets is slow
+  const lock = LockService.getScriptLock(); lock.waitLock(120000);
+  try {
+    for (let a = 0; ; a++) {
+      try {
+        const sh = ss.getSheetByName(JC.SHEET) || ss.insertSheet(JC.SHEET);
+        sh.clearContents(); sh.getRange(1, 1, 1, JC_HEAD.length).setValues([JC_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1);
+        if (rows.length) { sh.getRange(2, 9, rows.length, 2).setNumberFormat('@'); sh.getRange(2, 1, rows.length, JC_HEAD.length).setValues(rows); }
+        SpreadsheetApp.flush(); break;
+      } catch (e) { if (a >= 2) throw e; Utilities.sleep(8000 * (a + 1)); }
+    }
+  } finally { lock.releaseLock(); }
   wfmLog_('Job costs: ' + rows.length + ' jobs with work since ' + JC.FROM + ' (' + costCalls + ' cost lists read' + (skipped ? ', ' + skipped + ' skipped' : '') + ')');
   return { jobs: rows.length, costCalls: costCalls, skipped: skipped, secs: Math.round((Date.now() - t0) / 1000) };
 }
