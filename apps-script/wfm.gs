@@ -2079,16 +2079,62 @@ function jobHoursFeed_() {
   return { ok: true, from: from, jobs: out };
 }
 
-/** Read-only probe: which WorkflowMax endpoints give a job's actual costs (labour + disposal/materials). Logs shapes only. */
-function wfmCostProbe() {
-  const out = [], sample = x => JSON.stringify(x).slice(0, 700);
-  const ts = wfmList_(wfmGet_('timesheets?dateFrom=2026-11-01&dateTo=2026-12-10&pageSize=50&page=1'));
-  out.push('timesheet keys: ' + (ts[0] ? JSON.stringify(Object.keys(ts[0])) : 'none') + ' sample ' + (ts[0] ? sample(ts[0]) : ''));
-  const t = ts.find(x => x.job && /J015512/i.test(String(x.job.jobNumber || ''))) || ts.find(x => x.job && x.job.uuid);
-  const u = t && t.job.uuid; out.push('job ' + (t && t.job.jobNumber) + ' ' + u);
-  ['jobs/' + u + '/costs', 'jobs/' + u + '?includes=costs', 'costs?jobUuid=' + u, 'job-costs?jobUuid=' + u, 'jobs/' + u + '/financials', 'jobs/' + u + '?includes=tasks,costs,financials'].forEach(p => {
-    try { const r = wfmGetOnce_(p); out.push(p + ' → ' + sample(r)); } catch (e) { out.push(p + ' ✗ ' + String(e.message).slice(0, 160)); }
+// ═════════════════════════════════════════════════════════════════════════════
+// Job costs (v4) for Admin → Supervisor performance: WorkflowMax ACTUAL cost per job =
+//   labour (every timesheet on the job × that person's WorkflowMax cost rate) + job costs (disposal, materials, hire… from jobs/{uuid}/costs).
+// Jobs = any job with a timesheet since JC.FROM; each job's labour is totalled over its whole life (timesheets back to JC.LIFE).
+// Saved to the 'Job Costs' tab; served by ?action=jobCosts. Nightly 4:30am (wfmInstallJobCostsTrigger) and on demand (wfmJobCosts).
+// ═════════════════════════════════════════════════════════════════════════════
+const JC = { SHEET: 'Job Costs', FROM: '2026-11-01', LIFE: '2025-06-01' };
+const JC_HEAD = ['Job No', 'Job UUID', 'Branch', 'Class', 'Labour hrs', 'Labour cost', 'Other costs', 'Actual cost', 'First day', 'Last day', 'Cost lines', 'Updated'];
+
+function wfmJobCosts() {
+  const t0 = Date.now(), end = t0 + 300000, today = Utilities.formatDate(new Date(), WFM.TZ, 'yyyy-MM-dd');
+  const rates = wfmStaffRates_(), jobs = {};
+  for (let page = 1; page <= 150; page++) {                         // all timesheets back to JC.LIFE
+    if (Date.now() > end - 90000) { wfmLog_('Job costs: ran out of time reading timesheets — nothing saved'); return 'incomplete'; }
+    const list = wfmList_(wfmGet_('timesheets?dateFrom=' + JC.LIFE + '&dateTo=' + today + '&pageSize=1000&page=' + page));
+    list.forEach(ts => {
+      const jb = ts.job || {}, u = jb.uuid, d = String(ts.date || '').slice(0, 10), h = (Number(ts.time) || 0) / 60;
+      if (!u || !d || !h) return;
+      const o = jobs[u] || (jobs[u] = { no: String(jb.jobNumber || ''), h: 0, c: 0, f: d, t: d });
+      o.h += h; o.c += h * (rates[(ts.staff || {}).uuid] || 0); if (d < o.f) o.f = d; if (d > o.t) o.t = d;
+    });
+    if (list.length < 1000) break;
+  }
+  const ss = SpreadsheetApp.openById(SHEET_ID), ctx = wfmWdContext_(ss), rows = [];
+  const want = Object.keys(jobs).filter(u => jobs[u].t >= JC.FROM);
+  let costCalls = 0, skipped = 0;
+  want.forEach(u => {
+    const o = jobs[u], jf = wfmWdJob_(ctx, u, o.no, end) || {};
+    let other = 0, lines = 0;
+    if (Date.now() < end - 20000) {
+      try {
+        const r = wfmGetOnce_('jobs/' + u + '/costs'); costCalls++;
+        wfmList_(r).forEach(c => { const q = Number(c.quantity) || 0, uc = Number(c.unitCost) || 0; if (c.actual === false) return; other += q * uc; lines++; });
+      } catch (e) { skipped++; }
+    } else skipped++;
+    rows.push([jf.no || o.no, u, jf.branch || '', jf.cls || '', Math.round(o.h * 10) / 10, Math.round(o.c), Math.round(other), Math.round(o.c + other), o.f, o.t, lines, new Date().toISOString()]);
   });
-  out.forEach(l => Logger.log(l));
-  return out.length;
+  try { wfmWdSaveClasses_(ss, ctx); } catch (e) {}
+  rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  const sh = ss.getSheetByName(JC.SHEET) || ss.insertSheet(JC.SHEET);
+  sh.clearContents(); sh.getRange(1, 1, 1, JC_HEAD.length).setValues([JC_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1);
+  if (rows.length) { sh.getRange(2, 9, rows.length, 2).setNumberFormat('@'); sh.getRange(2, 1, rows.length, JC_HEAD.length).setValues(rows); }
+  wfmLog_('Job costs: ' + rows.length + ' jobs with work since ' + JC.FROM + ' (' + costCalls + ' cost lists read' + (skipped ? ', ' + skipped + ' skipped' : '') + ')');
+  return { jobs: rows.length, costCalls: costCalls, skipped: skipped, secs: Math.round((Date.now() - t0) / 1000) };
+}
+function wfmInstallJobCostsTrigger() {
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'wfmJobCosts').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('wfmJobCosts').timeBased().everyDays(1).atHour(4).nearMinute(30).inTimezone(WFM.TZ).create();
+  return 'Job costs trigger on (about 4:30am daily)';
+}
+function jobCostsFeed_() {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(JC.SHEET);
+  if (!sh) return { ok: false, error: 'No Job Costs yet — run wfmJobCosts' };
+  const v = sh.getDataRange().getValues(), out = {};
+  let updated = '';
+  v.slice(1).forEach(r => { if (!r[0]) return; out[String(r[0]).toUpperCase()] = { b: r[2], c: r[3], h: Number(r[4]) || 0, lab: Number(r[5]) || 0, oth: Number(r[6]) || 0, tot: Number(r[7]) || 0,
+    f: String(r[8]).slice(0, 10), t: String(r[9]).slice(0, 10), n: Number(r[10]) || 0 }; if (String(r[11]) > updated) updated = String(r[11]); });
+  return { ok: true, from: JC.FROM, updated: updated, jobs: out };
 }

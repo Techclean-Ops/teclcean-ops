@@ -47,6 +47,7 @@ function doGet(e) {
   if (p.action === 'arcpJobs') return json(arcpJobs_());                   // ARCP Builder: job picker
   if (p.action === 'workDays') return json(workDaysFeed_(p.staff || ''));  // Admin → Site days (licence evidence from timesheets)
   if (p.action === 'jobHours') return json(jobHoursFeed_());               // Admin → Supervisor performance (who worked each job)
+  if (p.action === 'jobCosts') return json(jobCostsFeed_());               // Admin → Supervisor performance (WorkflowMax actual cost per job)
   return json({ok:false, error:'Unknown action'});
 }
 
