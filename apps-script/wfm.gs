@@ -2078,3 +2078,17 @@ function jobHoursFeed_() {
   });
   return { ok: true, from: from, jobs: out };
 }
+
+/** Read-only probe: which WorkflowMax endpoints give a job's actual costs (labour + disposal/materials). Logs shapes only. */
+function wfmCostProbe() {
+  const out = [], sample = x => JSON.stringify(x).slice(0, 700);
+  const ts = wfmList_(wfmGet_('timesheets?dateFrom=2026-11-01&dateTo=2026-12-10&pageSize=50&page=1'));
+  out.push('timesheet keys: ' + (ts[0] ? JSON.stringify(Object.keys(ts[0])) : 'none') + ' sample ' + (ts[0] ? sample(ts[0]) : ''));
+  const t = ts.find(x => x.job && /J015512/i.test(String(x.job.jobNumber || ''))) || ts.find(x => x.job && x.job.uuid);
+  const u = t && t.job.uuid; out.push('job ' + (t && t.job.jobNumber) + ' ' + u);
+  ['jobs/' + u + '/costs', 'jobs/' + u + '?includes=costs', 'costs?jobUuid=' + u, 'job-costs?jobUuid=' + u, 'jobs/' + u + '/financials', 'jobs/' + u + '?includes=tasks,costs,financials'].forEach(p => {
+    try { const r = wfmGetOnce_(p); out.push(p + ' → ' + sample(r)); } catch (e) { out.push(p + ' ✗ ' + String(e.message).slice(0, 160)); }
+  });
+  out.forEach(l => Logger.log(l));
+  return out.length;
+}
