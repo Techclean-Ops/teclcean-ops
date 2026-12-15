@@ -902,14 +902,15 @@ function syncLog_(rows) {
 }
 
 
-/** Approved source documents for the ARCP Builder (v69).
- *  The builder holds a fixed template; the admin replaces it from the builder (Admin → Replace template).
- *  The file is kept inside the schedule's own Sheet, tab "Source Docs" (one row per document, base64 split
- *  across cells), so there is no folder anyone else can drop files into.
- *  Reading needs the read key (doGet). Replacing needs ADMIN_KEY, a Script Property only the admin knows.
- *  Names containing TRIAL are refused, so a trial copy can never become the served template. */
+/** Approved source documents for the ARCP Builder (v69, v70 multi-file Method Library).
+ *  The builder holds a fixed template; the admin replaces it from the schedule (Admin → ARCP documents).
+ *  Files are kept inside the schedule's own Sheet, tab "Source Docs" (one row per file, base64 split across
+ *  cells), so there is no folder anyone else can drop files into.
+ *  The Method Library may be one combined TC-METH-LIB-001 file or the set of single-method files (TC-METH-A01 …);
+ *  publishing replaces the whole set. Reading needs the read key (doGet). Replacing needs ADMIN_KEY, a Script
+ *  Property only the admin knows. Names containing TRIAL are refused. */
 const DOC_TAB = 'Source Docs', DOC_CHUNK = 45000;
-const DOC_FEED = { template: /TC-ARCP-SSSP-001/i, methodlib: /TC-METH-LIB-001/i, swmsblank: /TC-SWMS-BLANK/i };
+const DOC_FEED = { template: /TC-ARCP-SSSP-001/i, methodlib: /TC-METH-(LIB-001|[AB]\d\d)/i, swmsblank: /TC-SWMS-BLANK/i };
 function docSheet_() {
   const ss = SpreadsheetApp.openById(SHEET_ID);
   let sh = ss.getSheetByName(DOC_TAB);
@@ -917,32 +918,41 @@ function docSheet_() {
   return sh;
 }
 function docFeed_(kind) {
-  const sh = docSheet_(), rows = sh.getDataRange().getValues();
-  for (let r = 1; r < rows.length; r++) {
-    if (rows[r][0] !== kind) continue;
-    const n = Number(rows[r][4]) || 0;
-    return {ok: true, name: String(rows[r][1]), rev: String(rows[r][2]), updated: String(rows[r][3]),
-      b64: rows[r].slice(5, 5 + n).join('')};
-  }
-  return {ok: false, error: 'not published yet'};
+  const rows = docSheet_().getDataRange().getValues().slice(1).filter(r => r[0] === kind);
+  if (!rows.length) return {ok: false, error: 'not published yet'};
+  const files = rows.map(r => ({name: String(r[1]), b64: r.slice(5, 5 + (Number(r[4]) || 0)).join('')}));
+  const revs = rows.map(r => String(r[2])).filter((v, i, a) => v && a.indexOf(v) === i);
+  const out = {ok: true, name: files.length === 1 ? files[0].name : DOC_LABEL_[kind] + ' (' + files.length + ' files)',
+    rev: revs.length === 1 ? revs[0] : revs.join(', '), updated: String(rows[0][3]), count: files.length, files: files};
+  if (files.length === 1) out.b64 = files[0].b64;
+  return out;
 }
+const DOC_LABEL_ = {template: 'ARCP and SSSP template', methodlib: 'Method Library', swmsblank: 'Blank SWMS'};
 function docUpload_(d) {
   const ak = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
   if (!ak || String(d.adminKey || '') !== ak) return {ok: false, error: 'Admin key not accepted.'};
-  const kind = String(d.kind || ''), name = String(d.name || '').trim();
-  const b64 = String(d.b64 || '').replace(/^data:[^,]*,/, '');
+  const kind = String(d.kind || '');
   if (!DOC_FEED[kind]) return {ok: false, error: 'Unknown document type.'};
-  if (!DOC_FEED[kind].test(name)) return {ok: false, error: 'File name must contain ' + String(DOC_FEED[kind]).replace(/^\/|\/i$/g, '') + '.'};
-  if (/trial/i.test(name)) return {ok: false, error: 'A TRIAL file cannot be published.'};
-  if (!/\.docx$/i.test(name) || b64.length < 1000 || b64.slice(0, 4) !== 'UEsD') return {ok: false, error: 'That is not a .docx file.'};
-  const m = /Rev\s*\.?\s*(\d+(?:\.\d+)*)/i.exec(name), rev = m ? m[1] : '';
+  const list = Array.isArray(d.files) ? d.files : [{name: d.name, b64: d.b64}];
+  if (!list.length) return {ok: false, error: 'No file.'};
+  if (kind !== 'methodlib' && list.length > 1) return {ok: false, error: 'Only one file for this document.'};
   const updated = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm");
-  const chunks = []; for (let i = 0; i < b64.length; i += DOC_CHUNK) chunks.push(b64.slice(i, i + DOC_CHUNK));
+  const out = [];
+  for (const f of list) {
+    const name = String(f.name || '').trim(), b64 = String(f.b64 || '').replace(/^data:[^,]*,/, '');
+    if (!DOC_FEED[kind].test(name)) return {ok: false, error: name + ': the file name must contain the document code (' + String(DOC_FEED[kind]).replace(/^\/|\/i$/g, '') + ').'};
+    if (/trial/i.test(name)) return {ok: false, error: name + ': a TRIAL file cannot be published.'};
+    if (!/\.docx$/i.test(name) || b64.length < 1000 || b64.slice(0, 4) !== 'UEsD') return {ok: false, error: name + ' is not a .docx file.'};
+    const m = /Rev\s*\.?\s*(\d+(?:\.\d+)*)/i.exec(name);
+    const chunks = []; for (let i = 0; i < b64.length; i += DOC_CHUNK) chunks.push(b64.slice(i, i + DOC_CHUNK));
+    out.push([kind, name, m ? m[1] : '', updated, chunks.length].concat(chunks));
+  }
   const sh = docSheet_(), rows = sh.getDataRange().getValues();
-  let row = rows.length + 1;
-  for (let r = 1; r < rows.length; r++) if (rows[r][0] === kind) { row = r + 1; break; }
-  if (row <= rows.length) sh.getRange(row, 1, 1, sh.getMaxColumns()).clearContent();
-  if (sh.getMaxColumns() < 5 + chunks.length) sh.insertColumnsAfter(sh.getMaxColumns(), 5 + chunks.length - sh.getMaxColumns());
-  sh.getRange(row, 1, 1, 5 + chunks.length).setValues([[kind, name, rev, updated, chunks.length].concat(chunks)]);
-  return {ok: true, kind: kind, name: name, rev: rev, updated: updated};
+  for (let r = rows.length - 1; r >= 1; r--) if (rows[r][0] === kind) sh.deleteRow(r + 1);   // publishing replaces the whole set
+  const width = Math.max.apply(null, out.map(r => r.length));
+  if (sh.getMaxColumns() < width) sh.insertColumnsAfter(sh.getMaxColumns(), width - sh.getMaxColumns());
+  const start = sh.getLastRow() + 1;
+  sh.getRange(start, 1, out.length, width).setValues(out.map(r => r.concat(Array(width - r.length).fill(''))));
+  return {ok: true, kind: kind, count: out.length, name: out.length === 1 ? out[0][1] : DOC_LABEL_[kind] + ' (' + out.length + ' files)',
+    rev: out.map(r => r[2]).filter((v, i, a) => v && a.indexOf(v) === i).join(', '), updated: updated};
 }
