@@ -510,7 +510,7 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
 </section>
 
 <p class="note" style="max-width:1080px;margin:0 auto;padding:0 16px 40px">Roster and tickets are read from TCL-404-2-F003 Training Register v1.1 — 56 people across Auckland, Wellington and Christchurch. Expiries are checked against today. A, B and Supervise removal carry no expiry in the register, so they show as held or not held. Nelson is not in the register.</p>
-<p style="margin:26px 0 8px;text-align:center;color:var(--mute);font-size:11.5px;letter-spacing:.06em">ARCP Builder web v6</p>
+<p style="margin:26px 0 8px;text-align:center;color:var(--mute);font-size:11.5px;letter-spacing:.06em">ARCP Builder web v7</p>
 </main>
 
 <button id="pvTab" type="button">PREVIEW</button>
@@ -2825,6 +2825,32 @@ function initApprovedDocs(){
 /* Uploads happen in the schedule itself (Admin -> ARCP documents), not here,
    so the builder holds no admin key and no upload panel. */
 
+/* ---- tell the schedule a plan was built ---------------------------------
+   The schedule shows "ARCP issued" on the job and flags asbestos jobs that
+   start within five days with none. This is fire and forget: the download has
+   already happened by the time it runs, and a failure here never costs the PM
+   their file. No crew names, tickets or plan content go with it — the only
+   name is the person who prepared it. */
+async function recordArcp(rec){
+  if(!rec||!rec.job)return {skipped:'no job number'};
+  const ep=schedEndpoint();
+  if(!ep)return {skipped:'no schedule address'};
+  const key=readKey();
+  if(!key)return {note:'Not recorded in the schedule — no server key on this computer.'};
+  try{
+    const r=await fetch(ep,{method:'POST',redirect:'follow',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify(Object.assign({action:'arcpRecord',key:key},rec))});
+    if(!r.ok)return {note:'Not recorded in the schedule (answered '+r.status+').'};
+    const d=await r.json();
+    if(d&&d.needKey)return {note:'Not recorded in the schedule — the server key was not accepted.'};
+    if(!d||d.ok!==true)return {note:'Not recorded in the schedule'+((d&&d.error)?(': '+d.error):'')+'.'};
+    return {ok:true,job:d.job||rec.job};
+  }catch(e){
+    return {note:'Not recorded in the schedule ('+((e&&e.message)||e)+').'};
+  }
+}
+
 </script>
 <script>
 /* ARCP Builder — review spec and document fill.
@@ -4903,6 +4929,8 @@ function flagsFor(name){
 }
 
 // ================= file loading =================
+/* rewritten by the web build; stays 'local' in the file you open off a drive */
+const BUILDER_VERSION='web v7';
 let ZIPA=null,NAMEA='',REVA='',STORE='',TRIALA=false;
 let LIB=null,NAMEL='',REVL='',METHODS=[];
 
@@ -6212,7 +6240,31 @@ el('go').addEventListener('click',async()=>{
         }
       }
     }
-    out.textContent='Saved '+saved.join('\n        ')+'\n\n'+log.join('\n')+'\n\nStill yours: branch matrix at B6, site layout at B8, site-specific hazards at C2, contents refresh, C8 signature.';
+    const tail='\n\nStill yours: branch matrix at B6, site layout at B8, site-specific hazards at C2, contents refresh, C8 signature.';
+    out.textContent='Saved '+saved.join('\n        ')+'\n\n'+log.join('\n')+tail;
+    /* the file is already on the PM's machine; this only logs it on the job */
+    if(typeof recordArcp==='function'){
+      const codes=[];
+      (typeof chosenMethods==='function'?chosenMethods():[]).forEach(c=>{
+        const code=c&&c.m&&c.m.code;
+        if(code&&codes.indexOf(code)<0)codes.push(code);
+      });
+      recordArcp({
+        job:v.jobNumber||'',
+        site:v.siteAddress||'',
+        cls:(el('classOfWork')||{}).value||'',
+        tpl:NAMEA||'',
+        tplRev:TRIALA?'TRIAL':(REVA||''),
+        libRev:REVL||'',
+        methods:codes,
+        prep:(typeof bareName==='function'?bareName(el('preparedBy').value):(el('preparedBy')||{}).value)||'',
+        builder:BUILDER_VERSION,
+        file:name
+      }).then(res=>{
+        if(res&&res.note)out.textContent=out.textContent.replace(tail,'\n'+res.note+tail);
+        else if(res&&res.ok)out.textContent=out.textContent.replace(tail,'\nRecorded against '+res.job+' in the schedule.'+tail);
+      }).catch(()=>{});
+    }
   }catch(err){
     out.textContent=(err&&err.code==='declined')?'Save cancelled. Nothing was written.':'Could not build it: '+(err&&err.message||err);
   }
