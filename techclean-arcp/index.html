@@ -76,8 +76,12 @@ body.pvon{padding-right:min(640px,46vw)}
 .bad{background:var(--redbg);border-color:var(--red)}
 </style>
 <section class="step">
-  <h2><span class="num">1</span>Load the two source files</h2>
-  <p class="sub">The tool keeps no copy of either. It reads the revision out of each file, so it always builds from what you have issued.</p>
+  <h2><span class="num">1</span>Source documents</h2>
+  <p class="sub">The approved template, Method Library and blank SWMS come straight off the schedule, so every plan is built from the current revision. The pickers below are for a one-off &mdash; a trial template, or when the schedule cannot be reached.</p>
+  <div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:14px;padding:11px 13px;border:1px solid var(--line);border-radius:9px;background:var(--card)">
+    <div style="flex:1"><p class="note" id="docsNote" style="margin:0">Loading the approved documents&hellip;</p></div>
+    <button type="button" class="btn sm" id="docsReload">Reload</button>
+  </div>
   <div class="two">
     <div>
       <div class="drop" id="dropA">
@@ -103,8 +107,33 @@ body.pvon{padding-right:min(640px,46vw)}
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
 label{display:block;font-size:12px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--mute);margin-bottom:4px}
-input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit}
-input:focus,select:focus{outline:2px solid var(--red);outline-offset:1px}
+input,select,.grid textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit}
+input:focus,select:focus,.grid textarea:focus{outline:2px solid var(--red);outline-offset:1px}
+/* the schedule drops the whole WorkflowMax job description in here, so it gets
+   the full width of the grid and room to read it without scrolling */
+.wide{grid-column:1/-1}
+.hzrisk{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:8px}
+.hzrisk label{display:flex;gap:6px;align-items:center;margin:0;text-transform:none;letter-spacing:0;font-size:12px}
+.hzrisk select{width:auto;padding:5px 7px}
+.hzlab{font-size:11px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--mute)}
+.hzrisk b{font-size:13px}
+.cstep{display:grid;grid-template-columns:26px 1fr 1.5fr auto;gap:8px;align-items:center;margin-bottom:7px}
+.cnum{font-size:12px;font-weight:700;color:var(--red);text-align:center}
+.cstep .rm{padding:7px 11px;line-height:1}
+@media (max-width:700px){.cstep{grid-template-columns:22px 1fr auto}}
+.sdspick{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:8px;background:var(--card)}
+.sdsopt{display:flex;gap:8px;align-items:center;font-size:13px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink);margin:0 0 5px;cursor:pointer}
+.sdsopt input{width:auto}
+.sdsopt.bad span{color:var(--red);font-weight:600}
+.subrow.bad{border-left:4px solid var(--red);padding-left:8px}
+.a8row{display:grid;grid-template-columns:1.1fr 1.3fr 1.3fr .8fr .9fr;gap:7px;margin-bottom:6px;align-items:center}
+.a8head div{font-size:11px;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:var(--mute)}
+.a8p{font-size:13px;font-weight:600}
+@media (max-width:760px){.a8row{grid-template-columns:1fr 1fr}.a8head{display:none}}
+.nbr{display:grid;grid-template-columns:1.3fr 1.6fr .9fr auto;gap:8px;margin-bottom:8px;align-items:center}
+.nbr .rm{padding:7px 11px;line-height:1}
+@media (max-width:620px){.nbr{grid-template-columns:1fr 1fr}}
+.grid textarea{min-height:92px;line-height:1.5;resize:vertical}
 fieldset{border:0;padding:0;margin:0 0 18px}
 legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--red);padding:0 0 8px}
 .derived{background:var(--okbg);border-color:var(--ok)}
@@ -126,14 +155,32 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
     <div><label for="hours">Normal hours of work</label><input id="hours" value="7:00am to 5:00pm, Monday to Friday"></div>
     <div><label for="occupied">Occupied or unoccupied site</label><select id="occupied">
       <option>Unoccupied</option><option>Occupied</option><option>Partly occupied &mdash; see neighbours below</option></select></div>
-    <div><label for="neighbours">Adjacent occupancies / neighbours affected</label><input id="neighbours" placeholder="None, or who and where"></div>
+    <div class="wide"><label>Adjacent occupancies / neighbours affected</label>
+      <div id="nbrs"></div>
+      <input id="neighbours" type="hidden">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="btn sm" id="nbrAdd">Add a neighbour</button>
+        <label style="display:flex;gap:7px;align-items:center;margin:0;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink);font-size:13.5px">
+          <input type="checkbox" id="nbrNone" style="width:auto"> No adjacent occupancies affected</label>
+      </div>
+      <p class="note" id="nbrNote" style="margin:7px 0 0">Each neighbour goes in on its own line in A1, as name, address and phone.</p>
+    </div>
     <div><label for="qtyAsb">Estimated quantity of asbestos</label><input id="qtyAsb" placeholder="e.g. 42 m&sup2;, 18 lm, 1.2 t"></div>
-    <div><label for="locExtent">Location and extent of the removal</label><input id="locExtent" placeholder="Where on site, and how much of it"></div>
+    <div class="wide"><label for="locExtent">Location and extent of the removal <span style="font-weight:400;text-transform:none;letter-spacing:0">&mdash; the job description off the schedule; edit it to read as the plan should</span></label><textarea id="locExtent" rows="4" placeholder="Where on site, and how much of it"></textarea></div>
     <div><label for="encl">Enclosure on this job</label><select id="encl"><option value="">&mdash; select &mdash;</option></select></div>
   </div></fieldset>
 
   <fieldset><legend>From the job schedule <span style="font-weight:400;color:var(--mute)">&mdash; optional</span></legend>
     <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:260px"><label for="jobPick">Pick a job from the schedule</label>
+        <select id="jobPick"><option value="">&mdash; loading the job list &mdash;</option></select></div>
+      <div style="width:150px"><label for="jobBranch">Branch</label>
+        <select id="jobBranch"><option value="">All</option><option>Auckland</option><option>Wellington</option><option>Christchurch</option><option>Nelson</option></select></div>
+      <div style="width:170px"><label for="jobFind">Search</label><input id="jobFind" placeholder="job, site or client"></div>
+      <button type="button" class="btn sm" id="jobReload">Reload</button>
+    </div>
+    <p class="note" id="jobNote" style="margin:8px 0 0"></p>
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:10px">
       <div style="flex:1;min-width:240px"><label for="schedPaste">Paste the job code from the schedule</label>
         <input id="schedPaste" placeholder="paste here, then press Fill"></div>
       <button type="button" class="btn sm" id="schedGo">Fill from the job</button>
@@ -142,33 +189,58 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
     <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
       <div style="flex:2;min-width:240px"><label for="schedEp">Schedule address <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--mute)">(set once)</span></label>
         <input id="schedEp" placeholder="https://script.google.com/macros/s/&hellip;/exec"></div>
+      <div style="width:170px"><label for="schedKey">Server key <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--mute)">(set once)</span></label>
+        <input id="schedKey" type="password" autocomplete="off" placeholder="paste the read key"></div>
       <div style="width:140px"><label for="pullJob">Job number</label><input id="pullJob" placeholder="J4821"></div>
       <button type="button" class="btn sm" id="pullGo">Pull the job</button>
     </div>
+    <p class="note" id="keyNote" style="margin:8px 0 0">The server key is only needed on a computer the schedule has not already set one on. It stays in this browser and is never saved into the builder file.</p>
     <p class="note" id="pullNote" style="margin:8px 0 0">Or type a job number and let the builder fetch it from the schedule itself.</p>
   </fieldset>
 
-  <fieldset><legend>Enclosure sizing calculator <span style="font-weight:400;color:var(--mute)">&mdash; fills the dimensions, volume and NPU count below</span></legend><div class="grid">
+  <p class="note" id="enclNote" style="display:none;margin:0 0 18px;border-left:5px solid var(--ok);background:var(--okbg);border-radius:8px;padding:11px 13px">Controlled area, no enclosure &mdash; the enclosure sizing, dimensions and NPU questions are hidden, and B11 will be marked not applicable in the document.</p>
+
+  <fieldset id="enclSetup"><legend>Enclosure sizing calculator <span style="font-weight:400;color:var(--mute)">&mdash; fills the dimensions, volume and NPU count below</span></legend><div class="grid">
     <div><label for="enclL">Enclosure length (m)</label><input id="enclL" type="number" step="0.1" placeholder="e.g. 8"></div>
     <div><label for="enclW">Enclosure width (m)</label><input id="enclW" type="number" step="0.1" placeholder="e.g. 4"></div>
     <div><label for="enclH">Enclosure height (m)</label><input id="enclH" type="number" step="0.1" placeholder="e.g. 2.4"></div>
     <div><label for="npuDischarge">NPU discharge location</label><input id="npuDischarge" placeholder="Where the exhaust discharges to"></div>
     <div><label for="viewPanel">Enclosure viewing panel location</label><input id="viewPanel" placeholder="Where the panel is"></div>
-    <div><label for="monFreq">Agreed monitoring frequency</label><input id="monFreq" value="Daily control monitoring while removal is under way"></div>
-    <div><label for="monStatic">Number and location of static monitors</label><input id="monStatic" placeholder="e.g. 2 — one at the airlock, one at the waste route"></div>
   </div>
   <p class="note" id="npuCalc" style="margin:8px 0 0"></p>
   </fieldset>
 
+  <fieldset><legend>Air monitoring <span style="font-weight:400;color:var(--mute)">&mdash; B15</span></legend><div class="grid">
+    <div><label for="monPlanned">Is air monitoring planned for this job?</label><select id="monPlanned">
+      <option value="yes">Yes &mdash; the programme below applies</option>
+      <option value="no">No &mdash; B15 becomes one line</option></select></div>
+    <div><label for="monFreq">Agreed monitoring frequency</label><input id="monFreq" value="Daily control monitoring while removal is under way"></div>
+    <div><label for="monStatic">Number and location of static monitors</label><input id="monStatic" placeholder="e.g. 2 — one at the airlock, one at the waste route"></div>
+  </div>
+  <p class="note" style="margin:10px 0 6px">Where each monitor goes, in the order the B15 programme table prints. Only the ones you fill in are written.</p>
+  <div class="grid">
+    <div><label for="monBg">Background &mdash; location</label><input id="monBg" placeholder="e.g. 5 m upwind of the work area, north boundary"></div>
+    <div><label for="monBase">Baseline &mdash; location</label><input id="monBase" placeholder="e.g. inside the enclosure, centre of the removal area"></div>
+    <div><label for="monCtrlA">Control (Class A) &mdash; location</label><input id="monCtrlA" placeholder="e.g. at the airlock and the NPU discharge"></div>
+    <div><label for="monCtrlB">Control (Class B) &mdash; location</label><input id="monCtrlB" placeholder="e.g. at the edge of the controlled area"></div>
+    <div><label for="monExp">Exposure / personal &mdash; location</label><input id="monExp" placeholder="e.g. on the removalist, in the breathing zone"></div>
+    <div><label for="monClear">Clearance &mdash; location</label><input id="monClear" placeholder="e.g. inside the enclosure, after the final clean"></div>
+  </div></fieldset>
+
   <fieldset><legend>Standing site answers <span style="font-weight:400;color:var(--mute)">&mdash; C4 and C6</span></legend><div class="grid">
     <div><label for="sdsFolder">Location of the SDS folder on site</label><input id="sdsFolder" value="Site folder, Section C4, in the site office"></div>
     <div><label for="regVersion">Hazardous substances register version</label><input id="regVersion" value="TCL-402-9-F001 V1.0"></div>
-    <div><label for="firstAider">Trained first aider on site</label><select id="firstAider"></select></div>
-    <div><label for="supervisor2">Second Supervisor (if applicable)</label><select id="supervisor2"></select></div>
   </div></fieldset>
 
   <fieldset><legend>Who is responsible</legend><div class="grid">
-    <div><label for="preparedBy">Prepared by (BM / PM)</label><select id="preparedBy"></select></div>
+    <div><label for="preparedBy">Prepared by (PM / BM)</label><select id="preparedBy"></select></div>
+    <div><label for="reviewedBy">Reviewed by (PM / BM)</label><select id="reviewedBy"></select></div>
+    <div class="wide" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+      <div style="width:150px"><label for="mgrBranch">Managers for</label><select id="mgrBranch"><option>Auckland</option><option>Wellington</option><option>Christchurch</option><option>Nelson</option><option>All branches</option></select></div>
+      <div style="flex:1;min-width:240px"><label for="mgrNames">Project and branch managers <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--mute)">(set once, comma separated)</span></label><input id="mgrNames" placeholder="e.g. one name per branch, separated by commas"></div>
+      <button type="button" class="btn sm" id="mgrSave">Save</button>
+    </div>
+    <p class="note" id="mgrNote" style="grid-column:1/-1;margin:0">PMs and branch managers are not on the training register, so they are kept here. The names stay in this browser.</p>
     <div><label for="supervisor">Asbestos Supervisor</label><select id="supervisor"></select></div>
   </div>
   <p class="note" style="margin:8px 0 0">Both lists come from the loaded template and filter to the branch above. The supervisor&rsquo;s name prints in every sign-on row; signatures and dates stay blank for signing on site.</p>
@@ -182,15 +254,68 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
   <fieldset><legend>Notification</legend><div class="grid">
     <div><label for="worksafeRef">WorkSafe reference</label><input id="worksafeRef" data-f="worksafeRef"></div>
     <div><label for="notificationDate">Notification date</label><input id="notificationDate" data-f="notificationDate" placeholder="e.g. 8 December 2026"></div>
+    <div><label for="planRev">This plan&rsquo;s revision</label><input id="planRev" value="0" placeholder="0 for first issue"></div>
+    <div class="wide"><label for="revReason">If this is a revision, what changed and why</label><input id="revReason" placeholder="e.g. Stage 3 added after the second survey — enclosure extended to the east wall"></div>
+    <div><label for="notifFive">Five clear days given before start?</label><select id="notifFive">
+      <option value="">&mdash; select &mdash;</option><option>Yes</option><option>No</option></select></div>
+    <div><label for="notifReason">If no, the reason</label><input id="notifReason" placeholder="Emergency / unexpected asbestos"></div>
+    <div><label for="notifClass">Class of work notified</label><select id="notifClass">
+      <option value="">&mdash; select &mdash;</option><option>Class A</option><option>Class B</option><option>Both</option></select></div>
+    <div><label for="notifAmend">Notification amended during the job?</label><select id="notifAmend">
+      <option>No</option><option>Yes</option></select></div>
+    <div><label for="notifAmendRef">If amended, reference and date</label><input id="notifAmendRef" placeholder="Amended notification reference and date"></div>
+  </div>
+  <p class="note" id="notifNote" style="margin:8px 0 0"></p>
+  </fieldset>
+
+  <fieldset><legend>Site-specific hazards <span style="font-weight:400;color:var(--mute)">&mdash; the numbered rows at the end of the hazard table</span></legend>
+    <div id="hazs"></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+      <button type="button" class="btn sm" id="hazAdd">Add a hazard</button>
+      <span class="note" id="hazNote" style="margin:0"></span>
+    </div>
+    <p class="note" style="margin:7px 0 0">The 17 generic hazards are already in the template. These are the ones particular to this site &mdash; the ratings work themselves out from likelihood &times; severity.</p>
+  </fieldset>
+
+  <fieldset><legend>Site forms pack <span style="font-weight:400;color:var(--mute)">&mdash; Part D</span></legend>
+    <div class="grid">
+      <div><label for="mainContractor">Who controls this site?</label><select id="mainContractor">
+        <option value="yes">TechClean controls the site</option>
+        <option value="no">We are a subcontractor</option></select></div>
+      <div><label for="jobDays">Planned working days</label><input id="jobDays" type="number" min="1" step="1" placeholder="worked out from the dates"></div>
+    </div>
+    <div id="formPick" style="margin-top:10px"></div>
+    <p class="note" id="formNote" style="margin:7px 0 0"></p>
+  </fieldset>
+
+  <fieldset><legend>Consents and environmental controls <span style="font-weight:400;color:var(--mute)">&mdash; C5</span></legend><div class="grid">
+    <div><label for="c5on">Does C5 apply to this job?</label><select id="c5on">
+      <option value="yes">Yes &mdash; keep the consents table and the environmental controls</option>
+      <option value="no">No &mdash; C5 becomes one line</option></select></div>
   </div></fieldset>
 
-  <fieldset><legend>Licensed asbestos assessor</legend><div class="grid">
+  <fieldset><legend>Who was told <span style="font-weight:400;color:var(--mute)">&mdash; A8 notification of interested parties</span></legend>
+    <div id="a8"></div>
+    <p class="note" id="a8note" style="margin:8px 0 0">Name, contact, when they were told and who told them. The rows that can be worked out from what you have already entered come through filled; everything else is typed once here.</p>
+  </fieldset>
+
+  <fieldset><legend>Licensed asbestos assessor</legend>
+  <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px">
+    <div style="flex:1;min-width:280px"><label for="laaPick">Pick from the licence register</label>
+      <select id="laaPick"><option value="">&mdash; loading the register &mdash;</option></select></div>
+    <div style="width:190px"><label for="laaFind">Search</label><input id="laaFind" placeholder="name, company or AA number"></div>
+    <button type="button" class="btn sm" id="laaReload">Reload</button>
+  </div>
+  <p class="note" id="laaNote" style="margin:0 0 10px"></p>
+  <div class="grid">
     <div><label for="laaCompany">Assessor company</label><input id="laaCompany" data-f="laaCompany"></div>
     <div><label for="laaLicence">Licence number</label><input id="laaLicence" data-f="laaLicence"></div>
     <div><label for="laaContact">Assessor name and contact</label><input id="laaContact" data-f="laaContact"></div>
-  </div></fieldset>
+  </div>
+  <p class="note" style="margin:8px 0 0">The register fills these three. Anyone not on it can still be typed in, with a warning on the build.</p>
+  </fieldset>
 
-  <fieldset><legend>Enclosure and negative pressure</legend><div class="grid">
+  <fieldset id="enclNPU"><legend>Enclosure and negative pressure</legend><div class="grid">
     <div><label for="enclosureDims">Enclosure dimensions</label><input id="enclosureDims" data-f="enclosureDims" placeholder="6.0 x 4.0 x 2.4 m"></div>
     <div><label for="enclosureVol">Volume (m&sup3;)</label><input id="enclosureVol" data-f="enclosureVol" placeholder="calculated"></div>
     <div><label for="npuModel">NPU model and capacity</label><input id="npuModel" data-f="npuModel" placeholder="e.g. NPU 2000"></div>
@@ -199,7 +324,7 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
 </section>
 
 <style>
-.mrow{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--card)}
+.mrow,.hazcard{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--card)}
 .mrow .head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .mrow select{flex:1;min-width:220px;width:auto}
 .mcode{font-family:'Oswald';font-size:14px;background:var(--band);border-radius:6px;padding:3px 9px}
@@ -223,7 +348,7 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
   <div class="drop" style="margin-top:10px">
     <input type="file" id="fileS" accept=".docx" style="display:none">
     <button class="btn sm" id="pickS">Choose TC-SWMS-BLANK</button>
-    <div class="note" id="noteS">optional &mdash; needed only for a custom method</div>
+    <div class="note" id="noteS">needed only when the builder writes the SWMS from steps you type</div>
   </div>
   <div style="margin-top:16px">
     <label>Task SWMS this job also needs</label>
@@ -257,6 +382,13 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
     <button type="button" class="btn sm" id="extraAdd">Add to the crew</button>
   </div>
   <p class="note" id="extraNote">Named people go on the job and into the B6 matrix with their ticket columns blank, for you to fill from their records.</p>
+
+  <fieldset style="margin:18px 0 0"><legend>Named on this job <span style="font-weight:400;color:var(--mute)">&mdash; A6 and C6</span></legend><div class="grid">
+    <div><label for="supervisor2">Second Supervisor (if applicable)</label><select id="supervisor2"></select></div>
+    <div><label for="firstAider">Trained first aider on site</label><select id="firstAider"></select></div>
+  </div>
+  <p class="note" style="margin:8px 0 0">Both lists come off the training register as soon as a branch is chosen, so neither waits on the crew being ticked. The crew picked above come to the top of the first aider list; anyone holding a current ticket at another branch is listed with their branch.</p>
+  </fieldset>
 </section>
 
 <style>
@@ -297,8 +429,22 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
   </details>
   <details open>
     <summary><span class="sec">C4</span> Hazardous substances on site</summary>
-    <div class="inner" id="subs"></div>
-    <p class="note">The UN class, HSNO number, classification, PPE and SDS expiry columns are left for you. Those come from TCL-402-9-F001 and are not guessed here.</p>
+    <div class="inner">
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">
+        <div style="flex:1;min-width:200px"><label for="sdsFind">Find a product</label>
+          <input id="sdsFind" placeholder="type to narrow the list"></div>
+        <button type="button" class="btn sm" id="sdsReload">Reload the register</button>
+      </div>
+      <div id="sdsPick" class="sdspick"></div>
+      <p class="note" id="sdsNote" style="margin:7px 0 0">Loading the hazardous substances register&hellip;</p>
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:10px">
+        <div style="flex:1;min-width:200px"><label for="sdsHand">A product not in the register</label>
+          <input id="sdsHand" placeholder="Product name"></div>
+        <button type="button" class="btn sm" id="sdsAdd">Add it</button>
+      </div>
+      <div id="subs" style="margin-top:12px"></div>
+    </div>
+    <p class="note">Tick what is on site. Everything but the quantity and where it is kept comes from TCL-402-9-F001 through the schedule; a product added by hand goes out with blank columns and a warning.</p>
   </details>
   <details>
     <summary><span class="sec">LIST</span> Saved lists &mdash; assessors, clients, contractors, facilities, councils</summary>
@@ -355,6 +501,7 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
   <div class="opts">
     <label class="opt"><input type="checkbox" id="optTrim" checked> <span>Leave out any appendix with nothing attached</span></label>
     <label class="opt"><input type="checkbox" id="optName" checked> <span>Name the file after the job number and site</span></label>
+    <label class="opt"><input type="checkbox" id="optSplit" checked> <span>Two documents: the plan, and a site forms pack for the supervisor</span></label>
   </div>
   <div id="preflight"></div>
   <button class="btn red" id="go" disabled>Generate the document</button>
@@ -363,7 +510,7 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
 </section>
 
 <p class="note" style="max-width:1080px;margin:0 auto;padding:0 16px 40px">Roster and tickets are read from TCL-404-2-F003 Training Register v1.1 — 56 people across Auckland, Wellington and Christchurch. Expiries are checked against today. A, B and Supervise removal carry no expiry in the register, so they show as held or not held. Nelson is not in the register.</p>
-<p style="margin:26px 0 8px;text-align:center;color:var(--mute);font-size:11.5px;letter-spacing:.06em">ARCP Builder web v1</p>
+<p style="margin:26px 0 8px;text-align:center;color:var(--mute);font-size:11.5px;letter-spacing:.06em">ARCP Builder web v6</p>
 </main>
 
 <button id="pvTab" type="button">PREVIEW</button>
@@ -376,6 +523,7 @@ legend{font-family:'Oswald';font-size:13px;letter-spacing:2px;text-transform:upp
       <button type="button" data-go="B6">B6</button>
       <button type="button" data-go="B13">B13</button>
       <button type="button" data-go="C3">C3</button>
+      <button type="button" id="pvWhich" title="Switch between the plan and the site forms pack">Showing: the plan</button>
       <button type="button" id="pvOut">&minus;</button>
       <span id="pvZoomPc" style="font-size:11px;opacity:.85;align-self:center;min-width:34px;text-align:center">100%</span>
       <button type="button" id="pvIn">+</button>
@@ -428,6 +576,7 @@ const STAMPS=[
  {k:'exclusion', t:'Exclusion zone',   box:1, col:'#E07A00', dash:1},
  {k:'stage',     t:'Stage',            box:1, col:'#2B6CB0', dash:0, num:1},
  {k:'decon',     t:'Decon unit',       col:'#2B6CB0'},
+ {k:'panel',     t:'Viewing panel',    col:'#2B6CB0', win:1, snap:1},
  {k:'npu',       t:'NPU + exhaust',    col:'#1C1F23', arrow:1},
  {k:'roving',    t:'Roving head',      col:'#1C1F23', dot:1, link:'npu'},
  {k:'wall',      t:'Building outline', col:'#1C1F23', tool:1},
@@ -444,7 +593,10 @@ function makeCanvasEditor(host,id){
   const state={items:[],bg:null,sel:-1,drag:null,nextStage:1,drawing:null,walling:null,hover:null};
   const wrap=document.createElement('div');
   const bar=document.createElement('div');bar.className='palette';
-  const cv=document.createElement('canvas');cv.width=1000;cv.height=620;cv.className='board';
+  /* the plan gets the top of the board and the key a strip of its own below it,
+     so a symbol dropped in a corner is never hidden under the key */
+  const PLAN_H=660,KEY_H=132;
+  const cv=document.createElement('canvas');cv.width=1180;cv.height=PLAN_H+KEY_H;cv.className='board';
   const tools=document.createElement('div');tools.className='dtools';
 
   STAMPS.filter(s=>!s.tool).forEach(s=>{
@@ -457,6 +609,7 @@ function makeCanvasEditor(host,id){
       const n=state.items.filter(x=>x.k!=='wall').length;
       const it={k:s.k,x:90+(n%6)*128,y:90+(Math.floor(n/6)%5)*92,w:s.box?300:132,h:s.box?190:40};
       if(s.num)it.label='Stage '+(state.nextStage++);
+      if(s.win){it.w=116;it.h=20;snapToEdge(it);}
       state.items.push(it);state.sel=state.items.length-1;state.drawing=null;draw();
     });
     bar.appendChild(b);
@@ -558,6 +711,22 @@ function makeCanvasEditor(host,id){
   wrap.appendChild(bar);wrap.appendChild(bar2);wrap.appendChild(cv);wrap.appendChild(tools);wrap.appendChild(hint);host.appendChild(wrap);
 
   function spec(k){return STAMPS.find(s=>s.k===k);}
+  /* A stamp turned past the vertical would print its label upside down. The
+     words are flipped back about the stamp's own centre, so they stay inside
+     the symbol and stay readable whichever way it faces. */
+  function textUp(g,it,fn){
+    const a=(((it.a||0)%360)+360)%360;
+    if(a<=90||a>=270){fn();return;}
+    const c=centre(it);
+    g.save();g.translate(c.x,c.y);g.rotate(Math.PI);g.translate(-c.x,-c.y);
+    fn();g.restore();
+  }
+  /* the panel is labelled from the form, so the drawing and B11 always agree */
+  function panelLabel(){
+    const f=document.getElementById('viewPanel');
+    const typed=f?f.value.trim():'';
+    return typed?'Viewing panel — '+typed:'Viewing panel';
+  }
   function bbox(pts){
     let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
     pts.forEach(p=>{x1=Math.min(x1,p.x);y1=Math.min(y1,p.y);x2=Math.max(x2,p.x);y2=Math.max(y2,p.y);});
@@ -614,6 +783,41 @@ function makeCanvasEditor(host,id){
     t=Math.max(0,Math.min(1,t));
     return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
   }
+  /* Every side of every enclosure and building outline on the board, as a pair
+     of points. A viewing panel belongs in a wall, so it uses these to sit on
+     one rather than floating in the middle of the plan. */
+  function edgeList(){
+    const out=[];
+    state.items.forEach(it=>{
+      if(it.k!=='enclosure'&&it.k!=='wall')return;
+      const pts=it.poly||it.pts;
+      if(pts&&pts.length>1){
+        const n=(it.k==='wall'&&!it.closed)?pts.length-1:pts.length;
+        for(let i=0;i<n;i++)out.push([pts[i],pts[(i+1)%pts.length]]);
+      }else if(!it.poly&&it.w){
+        const a={x:it.x,y:it.y},b={x:it.x+it.w,y:it.y},
+              c={x:it.x+it.w,y:it.y+it.h},d={x:it.x,y:it.y+it.h};
+        out.push([a,b],[b,c],[c,d],[d,a]);
+      }
+    });
+    return out;
+  }
+  function snapToEdge(it,maxd){
+    const es=edgeList();
+    if(!es.length)return false;
+    const c={x:it.x+it.w/2,y:it.y+it.h/2};
+    let best=null,bd=1e9;
+    es.forEach(e=>{const d=distToSeg(c,e[0],e[1]);if(d<bd){bd=d;best=e;}});
+    if(!best||bd>(maxd===undefined?1e9:maxd))return false;
+    const a=best[0],b=best[1],dx=b.x-a.x,dy=b.y-a.y,L=dx*dx+dy*dy;
+    /* keep it where it was dropped along the wall, pulled inside the ends */
+    let t=L?((c.x-a.x)*dx+(c.y-a.y)*dy)/L:0.5;
+    t=Math.max(0.1,Math.min(0.9,t));
+    it.x=Math.round(a.x+t*dx-it.w/2);
+    it.y=Math.round(a.y+t*dy-it.h/2);
+    it.a=Math.round(Math.atan2(dy,dx)*180/Math.PI);
+    return true;
+  }
   function nearWall(it,p,d){
     const n=it.closed?it.pts.length:it.pts.length-1;
     for(let i=0;i<n;i++)if(distToSeg(p,it.pts[i],it.pts[(i+1)%it.pts.length])<d)return true;
@@ -631,13 +835,13 @@ function makeCanvasEditor(host,id){
     const g=cv.getContext('2d');
     g.fillStyle='#FFFFFF';g.fillRect(0,0,cv.width,cv.height);
     if(state.bg){
-      const r=Math.min(cv.width/state.bg.width,cv.height/state.bg.height);
+      const r=Math.min(cv.width/state.bg.width,PLAN_H/state.bg.height);
       const w=state.bg.width*r,h=state.bg.height*r;
-      g.globalAlpha=0.85;g.drawImage(state.bg,(cv.width-w)/2,(cv.height-h)/2,w,h);g.globalAlpha=1;
+      g.globalAlpha=0.85;g.drawImage(state.bg,(cv.width-w)/2,(PLAN_H-h)/2,w,h);g.globalAlpha=1;
     }else{
       g.strokeStyle='#ECECEC';g.lineWidth=1;
-      for(let x=0;x<cv.width;x+=25){g.beginPath();g.moveTo(x,0);g.lineTo(x,cv.height);g.stroke();}
-      for(let y=0;y<cv.height;y+=25){g.beginPath();g.moveTo(0,y);g.lineTo(cv.width,y);g.stroke();}
+      for(let x=0;x<cv.width;x+=25){g.beginPath();g.moveTo(x,0);g.lineTo(x,PLAN_H);g.stroke();}
+      for(let y=0;y<PLAN_H;y+=25){g.beginPath();g.moveTo(0,y);g.lineTo(cv.width,y);g.stroke();}
     }
     state.items.forEach((it,i)=>{
       if(it.k!=='wall'||!it.pts||it.pts.length<2)return;
@@ -688,7 +892,24 @@ function makeCanvasEditor(host,id){
         g.strokeRect(it.x,it.y,it.w,it.h);
         g.setLineDash([]);
         g.font='600 17px sans-serif';
-        g.fillText(it.label||s.t,it.x+9,it.y+25);
+        textUp(g,it,()=>g.fillText(it.label||s.t,it.x+9,it.y+25));
+      }else if(s.win){
+        /* the plan symbol for a window: the wall broken out, two glazing lines */
+        g.setLineDash([]);
+        g.fillStyle='#FFFFFF';g.fillRect(it.x,it.y,it.w,it.h);
+        g.strokeStyle=s.col;g.lineWidth=i===state.sel?4:3;
+        g.strokeRect(it.x,it.y,it.w,it.h);
+        g.lineWidth=1.5;
+        const q=it.h/3;
+        g.beginPath();
+        g.moveTo(it.x+3,it.y+q);g.lineTo(it.x+it.w-3,it.y+q);
+        g.moveTo(it.x+3,it.y+it.h-q);g.lineTo(it.x+it.w-3,it.y+it.h-q);
+        g.stroke();
+        g.fillStyle=s.col;
+        g.font='600 14px sans-serif';
+        g.textBaseline='bottom';
+        textUp(g,it,()=>g.fillText(it.label||panelLabel(),it.x,it.y-6));
+        g.textBaseline='alphabetic';
       }else if(s.dot){
         const r=Math.max(8,Math.min(it.h,it.w)/2-2),cx=it.x+r+2,cy=it.y+it.h/2;
         g.beginPath();g.arc(cx,cy,r,0,Math.PI*2);g.stroke();
@@ -697,14 +918,18 @@ function makeCanvasEditor(host,id){
         }
         g.setLineDash([]);
         g.font='600 '+Math.max(11,Math.min(26,Math.round(it.h*0.40)))+'px sans-serif';
-        g.textBaseline='middle';g.fillText(it.label||s.t,cx+r+8,cy);g.textBaseline='alphabetic';
+        g.textBaseline='middle';
+        textUp(g,it,()=>g.fillText(it.label||s.t,cx+r+8,cy));
+        g.textBaseline='alphabetic';
       }else{
         g.setLineDash([]);
         g.fillStyle='#FFFFFF';g.fillRect(it.x,it.y,it.w,it.h);
         g.strokeRect(it.x,it.y,it.w,it.h);
         g.fillStyle=s.col;
         g.font='600 '+Math.max(11,Math.min(26,Math.round(it.h*0.40)))+'px sans-serif';
-        g.textBaseline='middle';g.fillText(s.t,it.x+9,it.y+it.h/2);g.textBaseline='alphabetic';
+        g.textBaseline='middle';
+        textUp(g,it,()=>g.fillText(s.t,it.x+9,it.y+it.h/2));
+        g.textBaseline='alphabetic';
         if(s.arrow){
           g.beginPath();g.moveTo(it.x+it.w,it.y+it.h/2);g.lineTo(it.x+it.w+42,it.y+it.h/2);
           g.lineTo(it.x+it.w+32,it.y+it.h/2-9);g.moveTo(it.x+it.w+42,it.y+it.h/2);
@@ -752,21 +977,30 @@ function makeCanvasEditor(host,id){
     const used=[];
     state.items.forEach(it=>{const s=spec(it.k);if(s&&!used.some(u=>u.k===s.k))used.push(s);});
     if(!used.length)return;
-    const pad=12,lh=22,w=212,h=pad*2+18+used.length*lh;
-    const x=12,y=cv.height-h-12;
+    const pad=12,lh=22,perCol=4,colW=228;
+    const x=0,y=PLAN_H;
     g.save();
-    g.fillStyle='rgba(255,255,255,0.95)';g.strokeStyle='#1C1F23';g.lineWidth=1.5;
-    g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h);
+    g.fillStyle='#FFFFFF';g.fillRect(x,y,cv.width,KEY_H);
+    g.strokeStyle='#1C1F23';g.lineWidth=1.5;
+    g.beginPath();g.moveTo(0,y+0.5);g.lineTo(cv.width,y+0.5);g.stroke();
     g.fillStyle='#1C1F23';g.font='700 13px sans-serif';
-    g.fillText('KEY',x+pad,y+pad+12);
+    g.fillText('KEY',pad,y+pad+12);
     used.forEach((s,i)=>{
-      const ly=y+pad+18+i*lh+12;
+      const col=Math.floor(i/perCol),row=i%perCol;
+      const ly=y+pad+18+row*lh+12;
+      const x=col*colW;   /* the rows below draw from x+pad */
       g.strokeStyle=s.col;g.fillStyle=s.col;g.lineWidth=2.5;
       g.setLineDash(s.dash?[5,4]:[]);
       if(s.k==='wall'){g.lineWidth=4;g.beginPath();g.moveTo(x+pad,ly-4);g.lineTo(x+pad+17,ly-4);g.stroke();}
       else if(s.dot){
         g.beginPath();g.arc(x+pad+8,ly-4,7,0,Math.PI*2);g.stroke();
         if(s.link){g.beginPath();g.moveTo(x+pad+8,ly-11);g.lineTo(x+pad+8,ly+3);g.moveTo(x+pad+1,ly-4);g.lineTo(x+pad+15,ly-4);g.stroke();}
+      }
+      else if(s.win){
+        g.lineWidth=2;g.strokeRect(x+pad,ly-9,19,10);
+        g.lineWidth=1;g.beginPath();
+        g.moveTo(x+pad+2,ly-6);g.lineTo(x+pad+17,ly-6);
+        g.moveTo(x+pad+2,ly-2);g.lineTo(x+pad+17,ly-2);g.stroke();
       }
       else if(!s.dot)g.strokeRect(x+pad,ly-11,17,13);
       g.setLineDash([]);
@@ -857,7 +1091,14 @@ function makeCanvasEditor(host,id){
     }
     draw();
   });
-  cv.addEventListener('pointerup',()=>{state.drag=null;});
+  cv.addEventListener('pointerup',()=>{
+    /* a panel let go near a wall settles onto it and squares up to it */
+    if(state.drag&&state.drag.mode==='move'){
+      const it=state.items[state.drag.i],s=spec(it.k);
+      if(s&&s.snap&&snapToEdge(it,80))draw();
+    }
+    state.drag=null;
+  });
   draw();
   return {
     isEmpty:()=>state.items.length===0&&!state.bg,
@@ -966,9 +1207,29 @@ async function placeImages(zip,doc,rx,dataUrls,maxCm,counter,nth){
   }
   Array.from(tc.childNodes).filter(n=>n.nodeType===1&&n.localName==='p').forEach(p=>tc.removeChild(p));
   let placed=0;
-  for(const dataUrl of dataUrls){
+  for(const entry of dataUrls){
+  /* an entry is either the picture itself or the picture with a heading, for a
+     slot holding several documents */
+  const dataUrl=(entry&&entry.url)?entry.url:entry;
+  const caption=(entry&&entry.caption)?entry.caption:'';
   const m=/^data:image\/(png|jpeg);base64,(.+)$/.exec(dataUrl);
   if(!m)continue;
+  if(caption){
+    const cp=doc.createElementNS(NSW,'w:p');
+    const cpPr=doc.createElementNS(NSW,'w:pPr');
+    const sp=doc.createElementNS(NSW,'w:spacing');
+    sp.setAttributeNS(NSW,'w:before','160');sp.setAttributeNS(NSW,'w:after','60');
+    cpPr.appendChild(sp);cp.appendChild(cpPr);
+    const cr=doc.createElementNS(NSW,'w:r');
+    const crPr=doc.createElementNS(NSW,'w:rPr');
+    crPr.appendChild(doc.createElementNS(NSW,'w:b'));
+    const sz=doc.createElementNS(NSW,'w:sz');sz.setAttributeNS(NSW,'w:val','20');crPr.appendChild(sz);
+    cr.appendChild(crPr);
+    const ct=doc.createElementNS(NSW,'w:t');
+    ct.textContent=caption;ct.setAttribute('xml:space','preserve');
+    cr.appendChild(ct);cp.appendChild(cr);
+    tc.appendChild(cp);
+  }
   const ext=m[1]==='jpeg'?'jpeg':'png';
   const name='media/tool'+(counter+placed)+'.'+ext;
   zip.file('word/'+name,b64ToBytes(m[2]));
@@ -1030,6 +1291,130 @@ function noneLeft(doc,pre){
     if(pre.test(t.replace(/\s+/g,' ').trim()))return false;
   }
   return true;
+}
+
+/* B16 — keep only the clearance that belongs to this job's class. The shared
+   paragraphs from "No area is handed back" onwards stay either way. */
+function trimClearance(doc,cls){
+  if(cls!=='Class A'&&cls!=='Class B')return 0;
+  const body=doc.getElementsByTagNameNS(NSW,'body')[0];
+  if(!body)return 0;
+  const kids=Array.from(body.childNodes).filter(n=>n.nodeType===1&&(n.localName==='p'||n.localName==='tbl'));
+  const text=n=>{let s='';for(const t of Array.from(n.getElementsByTagNameNS(NSW,'t')))s+=t.textContent;
+    return s.replace(/\s+/g,' ').trim();};
+  const find=rx=>{for(let i=0;i<kids.length;i++)if(kids[i].localName==='p'&&rx.test(text(kids[i])))return i;return -1;};
+  const aAt=find(/^Class A\s*[—-]\s*four-stage clearance/i);
+  const bAt=find(/^Class B\s*[—-]\s*clearance/i);
+  const shared=find(/^No area is handed back/i);
+  if(aAt<0||bAt<0||shared<0||!(aAt<bAt&&bAt<shared))return 0;
+  const from=cls==='Class A'?bAt:aAt;
+  const to  =cls==='Class A'?shared:bAt;
+  let n=0;
+  for(let i=from;i<to;i++)if(kids[i].parentNode){kids[i].parentNode.removeChild(kids[i]);n++;}
+  return n;
+}
+
+/* B12 prints both options under "keep the one that applies". Keep the one for
+   this job's class and drop the other, the way B16 does. */
+function trimB12(doc,cls){
+  if(cls!=='Class A'&&cls!=='Class B')return 0;
+  const body=doc.getElementsByTagNameNS(NSW,'body')[0];
+  if(!body)return 0;
+  const kids=Array.from(body.childNodes).filter(n=>n.nodeType===1&&(n.localName==='p'||n.localName==='tbl'));
+  const text=n=>{let s='';for(const t of Array.from(n.getElementsByTagNameNS(NSW,'t')))s+=t.textContent;
+    return s.replace(/\s+/g,' ').trim();};
+  const find=rx=>{for(let i=0;i<kids.length;i++)if(kids[i].localName==='p'&&rx.test(text(kids[i])))return i;return -1;};
+  const one=find(/^Option 1\s*[—-]\s*Class A/i);
+  const two=find(/^Option 2\s*[—-]\s*Class B/i);
+  const next=find(/^B13\b/);
+  if(one<0||two<0||next<0||!(one<two&&two<next))return 0;
+  const from=cls==='Class A'?two:one;
+  const to  =cls==='Class A'?next:two;
+  let n=0;
+  for(let i=from;i<to;i++)if(kids[i].parentNode){kids[i].parentNode.removeChild(kids[i]);n++;}
+  return n;
+}
+
+/* ---- a Word document attached as real pages, not as pictures -------------
+   Word renders an altChunk by pulling the whole .docx in: the text stays text,
+   the tables stay tables and it paginates properly. */
+async function addChunkRel(zip,target){
+  const p='word/_rels/document.xml.rels';
+  let s=await zip.file(p).async('string');
+  let n=1;
+  (s.match(/Id="rId(\d+)"/g)||[]).forEach(u=>{const v=+u.replace(/\D/g,'');if(v>=n)n=v+1;});
+  const rid='rId'+n;
+  s=s.replace('</Relationships>','<Relationship Id="'+rid
+    +'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/aFChunk" Target="'
+    +target+'"/></Relationships>');
+  zip.file(p,s);
+  return rid;
+}
+async function ensureChunkType(zip,part){
+  const p='[Content_Types].xml';
+  let s=await zip.file(p).async('string');
+  if(s.indexOf('PartName="/'+part+'"')>=0)return;
+  s=s.replace('</Types>','<Override PartName="/'+part
+    +'" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document"/></Types>');
+  zip.file(p,s);
+}
+function pageBreak(doc){
+  const p=doc.createElementNS(NSW,'w:p');
+  const r=doc.createElementNS(NSW,'w:r');
+  const br=doc.createElementNS(NSW,'w:br');
+  br.setAttributeNS(NSW,'w:type','page');
+  r.appendChild(br);p.appendChild(r);
+  return p;
+}
+function captionPara(doc,s){
+  const p=doc.createElementNS(NSW,'w:p');
+  const pPr=doc.createElementNS(NSW,'w:pPr');
+  const sp=doc.createElementNS(NSW,'w:spacing');
+  sp.setAttributeNS(NSW,'w:before','0');sp.setAttributeNS(NSW,'w:after','80');
+  pPr.appendChild(sp);p.appendChild(pPr);
+  const r=doc.createElementNS(NSW,'w:r');
+  const rPr=doc.createElementNS(NSW,'w:rPr');
+  rPr.appendChild(doc.createElementNS(NSW,'w:b'));
+  const sz=doc.createElementNS(NSW,'w:sz');sz.setAttributeNS(NSW,'w:val','20');rPr.appendChild(sz);
+  r.appendChild(rPr);
+  const t=doc.createElementNS(NSW,'w:t');
+  t.textContent=s;t.setAttribute('xml:space','preserve');
+  r.appendChild(t);p.appendChild(r);
+  return p;
+}
+/* Replace the placeholder box with the documents themselves. Returns how many
+   went in; 0 means the placeholder was not found and nothing was changed. */
+async function placeDocs(zip,doc,rx,files,counter){
+  const body=doc.getElementsByTagNameNS(NSW,'body')[0];
+  if(!body||!files.length)return 0;
+  const text=n=>{let s='';for(const t of Array.from(n.getElementsByTagNameNS(NSW,'t')))s+=t.textContent;
+    return s.replace(/\s+/g,' ').trim();};
+  /* the placeholder is a one-cell table at body level */
+  let host=null;
+  for(const tbl of Array.from(body.childNodes)){
+    if(tbl.nodeType!==1||tbl.localName!=='tbl')continue;
+    const rows=Array.from(tbl.childNodes).filter(n=>n.nodeType===1&&n.localName==='tr');
+    if(rows.length!==1)continue;
+    const cs=Array.from(rows[0].childNodes).filter(n=>n.nodeType===1&&n.localName==='tc');
+    if(cs.length!==1)continue;
+    if(rx.test(text(cs[0]))){host=tbl;break;}
+  }
+  if(!host)return 0;
+  let at=host.nextSibling,n=0;
+  for(const f of files){
+    const part='word/arcpdoc'+(counter+n)+'.docx';
+    zip.file(part,await f.arrayBuffer());
+    await ensureChunkType(zip,part);
+    const rid=await addChunkRel(zip,part.replace(/^word\//,''));
+    const chunk=doc.createElementNS(NSW,'w:altChunk');
+    chunk.setAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','r:id',rid);
+    if(n)body.insertBefore(pageBreak(doc),at);
+    body.insertBefore(captionPara(doc,f.name.replace(/\.[^.]+$/,'')),at);
+    body.insertBefore(chunk,at);
+    n++;
+  }
+  if(n&&host.parentNode)host.parentNode.removeChild(host);
+  return n;
 }
 
 </script>
@@ -1210,6 +1595,14 @@ function addCustomRow(){
   d.innerHTML=
    '<div class="head"><b>Custom method '+n+'</b>'
    +'<button type="button" class="rm" data-rm="1" style="margin-left:auto">Remove</button></div>'
+   +'<div class="opts" style="margin:10px 0 2px">'
+   +'<label class="opt"><input type="radio" name="csrc'+n+'" class="cWrite" checked>'
+   +'<span><b>Write the steps here</b> &mdash; the builder writes the SWMS from them and registers it at C3. '
+   +'Needs the blank SWMS loaded in step 1.</span></label>'
+   +'<label class="opt"><input type="radio" name="csrc'+n+'" class="cAttach">'
+   +'<span><b>The SWMS already exists</b> &mdash; attach it at Appendix 3 in step 6. '
+   +'It is registered at C3 either way; no steps needed here.</span></label>'
+   +'</div>'
    +'<div class="grid" style="margin-top:10px">'
    +'<div><label>Method title</label><input class="cTitle" placeholder="e.g. Removal of asbestos textured ceiling to stairwell soffit"></div>'
    +'<div><label>Material</label><input class="cMat" placeholder="e.g. Asbestos textured ceiling coating"></div>'
@@ -1218,12 +1611,58 @@ function addCustomRow(){
    +'<div><label>Class</label><select class="cCls"><option>Class B</option><option>Class A</option><option>Non-asbestos</option></select></div>'
    +'<div><label>Enclosure or zone</label><input class="cEnc" placeholder="Full enclosure, or zone and distance"></div>'
    +'</div>'
-   +'<label style="margin-top:10px">The steps, in order &mdash; one per line</label>'
-   +'<textarea class="cSteps" rows="9" placeholder="Set up the exclusion zone and sign it&#10;Erect the enclosure and smoke test it&#10;&#10;To fill the controls column too, put a | in the line:&#10;Erect the enclosure | 1000-gauge polythene, taped and battened; smoke tested and witnessed"></textarea>'
-   +'<p class="note" style="margin:6px 0 0">One step per line. Anything after a <b>|</b> goes in the method and controls column. These same steps are written into the generated SWMS.</p>';
+   +'<label style="margin-top:12px">The steps, in order</label>'
+   +'<div class="csteps"></div>'
+   +'<div style="display:flex;gap:8px;align-items:center;margin-top:8px">'
+   +'<button type="button" class="btn sm" data-add="1">Add a step</button>'
+   +'<span class="note" data-count="1" style="margin:0"></span></div>'
+   +'<p class="note" data-hint="1" style="margin:7px 0 0">What is done, and how it is controlled. These same steps are written into B13 and into the generated SWMS.</p>';
   d.querySelector('[data-rm]').addEventListener('click',()=>{d.remove();if(typeof refresh==='function')refresh();});
   d.querySelectorAll('input,textarea,select').forEach(i=>i.addEventListener('input',()=>{if(typeof refresh==='function')refresh();}));
+  d.querySelector('[data-add]').addEventListener('click',()=>{stepRow(d);});
+  /* writing the steps and attaching a SWMS are alternatives, so only the one
+     in play is on screen */
+  const mode=()=>{
+    const attach=d.querySelector('.cAttach').checked;
+    d.querySelectorAll('.csteps,[data-add],[data-count]').forEach(e=>{e.style.display=attach?'none':'';});
+    const hint=d.querySelector('[data-hint]');
+    if(hint)hint.textContent=attach
+      ? 'Attach the SWMS in step 6 under Appendix 3. It goes into the C3 register under this title.'
+      : 'What is done, and how it is controlled. These same steps are written into B13 and into the generated SWMS.';
+    if(typeof refresh==='function')refresh();
+  };
+  d.querySelectorAll('.cWrite,.cAttach').forEach(i=>i.addEventListener('change',mode));
   host.appendChild(d);
+  for(let i=0;i<3;i++)stepRow(d);
+}
+/* one row per step: what is done, and how it is controlled */
+function stepRow(card,v){
+  const host=card.querySelector('.csteps');
+  const row=document.createElement('div');
+  row.className='cstep';
+  row.innerHTML='<span class="cnum"></span>'
+    +'<input class="cAct" placeholder="What is done — e.g. Erect the enclosure">'
+    +'<input class="cCon" placeholder="Method and controls — e.g. 1000-gauge polythene, taped and battened; smoke tested and witnessed">'
+    +'<button type="button" class="rm" data-rmstep="1" title="Remove">&times;</button>';
+  if(v){row.querySelector('.cAct').value=v.a||'';row.querySelector('.cCon').value=v.c||'';}
+  row.querySelector('[data-rmstep]').addEventListener('click',()=>{
+    row.remove();numberSteps(card);if(typeof refresh==='function')refresh();
+  });
+  row.querySelectorAll('input').forEach(i=>i.addEventListener('input',()=>{
+    numberSteps(card);if(typeof refresh==='function')refresh();
+  }));
+  host.appendChild(row);
+  numberSteps(card);
+  return row;
+}
+function numberSteps(card){
+  let n=0;
+  card.querySelectorAll('.cstep').forEach(r=>{
+    const used=(r.querySelector('.cAct').value||'').trim();
+    r.querySelector('.cnum').textContent=used?String(++n):'';
+  });
+  const c=card.querySelector('[data-count]');
+  if(c)c.textContent=n?(n+' step'+(n>1?'s':'')+' written'):'';
 }
 
 function customMethods(){
@@ -1231,13 +1670,14 @@ function customMethods(){
   document.querySelectorAll('.mrow.custom').forEach(r=>{
     const g=c=>{const e=r.querySelector(c);return e?e.value.trim():'';};
     const title=g('.cTitle');
-    const steps=g('.cSteps').split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{
-      const i=s.indexOf('|');
-      return i<0?{a:s,c:''}:{a:s.slice(0,i).trim(),c:s.slice(i+1).trim()};
-    });
-    if(!title&&!steps.length)return;
+    const steps=Array.from(r.querySelectorAll('.cstep')).map(x=>({
+      a:(x.querySelector('.cAct').value||'').trim(),
+      c:(x.querySelector('.cCon').value||'').trim()
+    })).filter(x=>x.a);
+    const attach=!!(r.querySelector('.cAttach')&&r.querySelector('.cAttach').checked);
+    if(!title&&!steps.length&&!attach)return;
     out.push({title:title||'Custom method',material:g('.cMat'),location:g('.cLoc'),
-              qty:g('.cQty'),cls:g('.cCls'),enclosure:g('.cEnc'),steps:steps});
+              qty:g('.cQty'),cls:g('.cCls'),enclosure:g('.cEnc'),steps:steps,attach:attach});
   });
   return out;
 }
@@ -1395,6 +1835,14 @@ function previewToggle(){
   if(PVON)previewRefresh();
 }
 
+/* which of the two documents the preview is showing */
+let PVSHOW='plan';
+function pvWhichLabel(hasPack){
+  const b=document.getElementById('pvWhich');
+  if(!b)return;
+  b.style.display=hasPack?'':'none';
+  b.textContent=(PVSHOW==='pack')?'Showing: site forms':'Showing: the plan';
+}
 async function previewRefresh(){
   if(!PVON)return;
   if(typeof ZIPA==='undefined'||!ZIPA){pvState('Load the ARCP template to see the document.');return;}
@@ -1408,11 +1856,17 @@ async function previewRefresh(){
     host.textContent='';
     const sty=document.getElementById('pvStyles');
     if(sty)sty.textContent='';
-    await docx.renderAsync(r.blob,host,sty,{className:'docx',inWrapper:true,ignoreWidth:false,
+    /* the build makes two documents; show whichever the tab is set to */
+    const wantPack=(PVSHOW==='pack')&&r.pack;
+    const blob=wantPack?r.pack.blob:r.blob;
+    pvWhichLabel(!!r.pack);
+    await docx.renderAsync(blob,host,sty,{className:'docx',inWrapper:true,ignoreWidth:false,
       ignoreHeight:false,breakPages:true,renderHeaders:true,renderFooters:true,renderChanges:false});
     pvFit();
     const pages=host.querySelectorAll('.docx').length;
-    pvState(pages+' page'+(pages===1?'':'s')+'  ·  '+(r.v.jobNumber||'no job number')+'  ·  updated '+new Date().toLocaleTimeString('en-NZ',{hour:'2-digit',minute:'2-digit'}));
+    pvState((wantPack?'Site forms pack  ·  ':'')+pages+' page'+(pages===1?'':'s')
+      +'  ·  '+(r.v.jobNumber||'no job number')
+      +'  ·  updated '+new Date().toLocaleTimeString('en-NZ',{hour:'2-digit',minute:'2-digit'}));
   }catch(e){
     pvState('Could not render: '+((e&&e.message)||e));
   }
@@ -1467,6 +1921,12 @@ function initPreview(){
   tab.addEventListener('click',previewToggle);
   document.getElementById('pvClose').addEventListener('click',previewToggle);
   document.getElementById('pvRefresh').addEventListener('click',previewRefresh);
+  const w=document.getElementById('pvWhich');
+  if(w)w.addEventListener('click',()=>{
+    PVSHOW=(PVSHOW==='pack')?'plan':'pack';
+    pvWhichLabel(true);
+    previewRefresh();
+  });
   document.getElementById('pvOut').addEventListener('click',()=>pvZoom(-0.1));
   document.getElementById('pvIn').addEventListener('click',()=>pvZoom(0.1));
   document.getElementById('pvFitB').addEventListener('click',()=>pvZoom(0));
@@ -1487,7 +1947,7 @@ const FROM_SCHEDULE={
   'class':'classOfWork', contact:'clientContact', start:'startDate', end:'endDate',
   hours:'hours', occupied:'occupied', neighbours:'neighbours', qty:'qtyAsb',
   loc:'locExtent', pm:'preparedBy', sup:'supervisor', encl:'encl',
-  worksafe:'worksafeRef', notified:'notificationDate', laa:'laaCompany', survey:'surveyProvider'
+  worksafe:'worksafeRef', notified:'notificationDate', survey:'surveyProvider'
 };
 
 function scheduleParams(){
@@ -1576,6 +2036,25 @@ function applySchedule(){
    builder can ask it for a job by number and fill itself. The endpoint is
    whatever GAS web app URL returns the job as JSON; it is remembered here. */
 const SCHED_EP_KEY='arcp_schedule_endpoint';
+/* The schedule's web app wants a read key. It is kept in this browser only and
+   goes on every call as &key=; without one the calls still go out, and the
+   server decides whether to answer. */
+const READ_KEY='aops_read_key';
+function _rk(){
+  try{
+    const k=(localStorage.getItem(READ_KEY)||'').trim();
+    return k?('&key='+encodeURIComponent(k)):'';
+  }catch(e){return '';}
+}
+function setReadKey(v){
+  try{
+    const k=String(v||'').trim();
+    if(k)localStorage.setItem(READ_KEY,k);else localStorage.removeItem(READ_KEY);
+  }catch(e){}
+}
+function readKey(){
+  try{return (localStorage.getItem(READ_KEY)||'').trim();}catch(e){return '';}
+}
 
 /* the Sheet's own column names, however they are spelled */
 const SCHED_SYNONYMS={
@@ -1663,6 +2142,22 @@ function initPull(){
   const ep=document.getElementById('schedEp');
   if(!ep)return;
   ep.value=schedEndpoint();
+  const k=document.getElementById('schedKey');
+  if(k){
+    k.value=readKey();
+    k.addEventListener('change',()=>{
+      setReadKey(k.value);
+      const n=document.getElementById('keyNote');
+      if(n)n.textContent=readKey()
+        ? 'Key saved in this browser. Reloading the feeds\u2026'
+        : 'Key cleared. The feeds will only load if the server allows this computer without one.';
+      /* pick the feeds up again with the new key */
+      ['loadSDS','loadJobs','loadAssessors'].forEach(f=>{
+        if(typeof window[f]==='function')window[f]();
+      });
+      if(typeof loadRegister==='function')loadRegister();
+    });
+  }
   const b=document.getElementById('pullGo');
   if(b)b.addEventListener('click',pullJob);
   const j=document.getElementById('pullJob');
@@ -1674,8 +2169,6 @@ function initPull(){
    tool. Nothing can be passed on the link, so the builder asks the schedule
    what was requested in the last couple of minutes and fills itself. */
 const SCHED_DEFAULT_EP='https://script.google.com/macros/s/AKfycbzohjpVowKufjHj30VTtJMXRCc-lDrXBTM4ou4NKSTaKz6TBYDfxURU0FK0C4Cu-qkz3g/exec';
-/* schedule server key (set in the schedule's Setup on this computer; same site, so shared). Never stored in this file. */
-const _rk=()=>{ try{ const k=localStorage.getItem('aops_read_key')||''; return k?'&key='+encodeURIComponent(k):''; }catch(e){ return ''; } };
 
 /* The schedule names the crew on the job. Match them to the register so the
    cards tick themselves; first names only are matched when unambiguous. */
@@ -1686,8 +2179,8 @@ function applyCrewNames(str){
   const all=(typeof PEOPLE!=='undefined'?PEOPLE:[]);
   const roster=all.filter(p=>!branch||p.b===branch);
   const low=s=>String(s).toLowerCase().trim();
-  /* nickname aliases removed: no staff names in the public repo; the schedule now sends full names */
-  const ALIAS={};
+  /* short-form names the schedule used to send; it now sends full names */
+  const ALIAS={};   /* no staff names here: the web build goes in a public repo */
   const find=(list,want)=>{
     let hit=list.filter(p=>low(p.n)===want);
     if(!hit.length)hit=list.filter(p=>low(p.n).indexOf(want)===0);
@@ -1735,6 +2228,22 @@ function useScheduleRow(row,how){
   if(crewCol)crew=applyCrewNames(row[crewCol]);
   /* after the crew, so an unsent supervisor can be worked out from their tickets */
   const supRes=(typeof applySupervisor==='function')?applySupervisor(mapped.sup):null;
+  /* the PM the schedule names may not be on either list; make sure it lands */
+  if(mapped.pm!==undefined&&String(mapped.pm).trim()&&typeof ensureOption==='function')
+    ensureOption('preparedBy',String(mapped.pm).trim());
+  /* the assessor arrives as text; the licence register decides what it means */
+  let laaLine='';
+  if(mapped.laa!==undefined&&String(mapped.laa).trim()){
+    const typed=String(mapped.laa).trim();
+    const a=(typeof matchAssessor==='function')?matchAssessor(typed):null;
+    if(typeof applyAssessor==='function')applyAssessor(a,typed);
+    laaLine=a
+      ? '<br><span style="color:var(--mute)">assessor: '+String(a.name+(a.lic?(' · '+a.lic):'')).replace(/[<>&]/g,'')+'</span>'
+      : '<br><span style="color:var(--red)">assessor not in the licence register: '
+        +typed.replace(/[<>&]/g,'')+' \u2014 check the licence before the clearance</span>';
+    const c=document.getElementById('laaContact');
+    if(!a&&c&&!c.value.trim()){c.value=typed;c.dispatchEvent(new Event('input',{bubbles:true}));}
+  }
   const job=mapped.job||'';
   const site=mapped.site||'';
   let msg='<b>Filled from the schedule</b> &nbsp;<span style="color:var(--mute)">'
@@ -1751,6 +2260,7 @@ function useScheduleRow(row,how){
   if(crew.unmatched.length)msg+='<br><span style="color:var(--red)">could not place: '
     +crew.unmatched.join(', ').replace(/[<>&]/g,'')+'</span>';
   if(typeof supervisorLine==='function')msg+=supervisorLine(supRes);
+  msg+=laaLine;
   showBanner(msg);
   if(typeof refresh==='function')refresh();
   if(typeof previewSoon==='function')previewSoon();
@@ -1900,6 +2410,421 @@ function supervisorLine(res){
   return '';
 }
 
+/* ================= the schedule's SDS register and job list =================
+   Both come off the same web app as the training register. Nothing about them
+   is stored in this file: it goes into a public repo. */
+let SDS=[];            /* the register as the schedule sends it */
+let SDSNOTE='';
+const nzDate=s=>{
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||'').trim());
+  return m?(m[3]+'/'+m[2]+'/'+m[1]):String(s||'').trim();
+};
+async function loadSDS(){
+  const note=document.getElementById('sdsNote');
+  const say=t=>{SDSNOTE=t;if(note)note.textContent=t;};
+  const ep=schedEndpoint();
+  if(!ep){say('SDS register not loaded — no schedule address set. Add products by hand below.');return;}
+  const url=ep+(ep.indexOf('?')>=0?'&':'?')+'action=sds'+_rk();
+  try{
+    const r=await fetch(url,{method:'GET',redirect:'follow'});
+    if(!r.ok)throw new Error('answered '+r.status);
+    const d=await r.json();
+    const rows=(d&&d.sds)||[];
+    if(!rows.length)throw new Error('no products in the feed');
+    SDS=rows.map(x=>({
+      product:x.p||'', form:x.f||'', un:x.un||'', hsno:x.hsr||'', hclass:x.c||'',
+      store:x.st||'', ppe:[x.ppe||'',x.h||''].filter(Boolean).join('  ·  '),
+      sds:nzDate(x.x), expired:!!x.xd
+    })).filter(x=>x.product)
+      .sort((a,b)=>a.product.localeCompare(b.product));
+    const bad=SDS.filter(x=>x.expired).length;
+    say(SDS.length+' products from the register'+(d.updated?' (updated '+nzDate(d.updated)+')':'')
+        +(bad?'  ·  '+bad+' with an expired SDS':''));
+    renderSdsPicker();
+  }catch(e){
+    say('SDS register not loaded ('+((e&&e.message)||e)+'). Add products by hand below.');
+  }
+}
+function renderSdsPicker(){
+  const box=document.getElementById('sdsPick');
+  if(!box)return;
+  const q=((document.getElementById('sdsFind')||{}).value||'').trim().toLowerCase();
+  const chosen=new Set(pickedSds());
+  box.textContent='';
+  SDS.filter(s=>!q||s.product.toLowerCase().indexOf(q)>=0).forEach(s=>{
+    const l=document.createElement('label');
+    l.className='sdsopt'+(s.expired?' bad':'');
+    const cb=document.createElement('input');cb.type='checkbox';cb.value=s.product;
+    cb.checked=chosen.has(s.product);
+    cb.addEventListener('change',()=>{syncSubs();if(typeof refresh==='function')refresh();});
+    const t=document.createElement('span');
+    t.textContent=s.product+(s.sds?('  ·  SDS '+s.sds):'')+(s.expired?'  ·  EXPIRED':'');
+    l.appendChild(cb);l.appendChild(t);box.appendChild(l);
+  });
+  if(!box.children.length){
+    const p=document.createElement('p');p.className='note';p.style.margin='0';
+    p.textContent=SDS.length?'Nothing matches that.':'No register loaded.';
+    box.appendChild(p);
+  }
+}
+function pickedSds(){
+  const box=document.getElementById('sdsPick');
+  if(!box)return [];
+  return Array.from(box.querySelectorAll('input:checked')).map(i=>i.value);
+}
+/* the ticked products become the C4 rows, with what the PM types kept */
+function syncSubs(){
+  const host=document.getElementById('subs');
+  if(!host)return;
+  const keep={};
+  Array.from(host.children).forEach(r=>{
+    const k=r.dataset.product||'';
+    if(!k)return;
+    keep[k]={qty:(r.querySelector('.sub_qty')||{}).value||'',
+             store:(r.querySelector('.sub_store')||{}).value||''};
+  });
+  const hand=Array.from(host.children).filter(r=>r.dataset.hand==='1');
+  host.textContent='';
+  pickedSds().forEach(p=>{
+    const s=SDS.find(x=>x.product===p);
+    if(s)host.appendChild(subRow(s,keep[p]||{}));
+  });
+  hand.forEach(r=>host.appendChild(r));
+  if(typeof previewSoon==='function')previewSoon();
+}
+function subRow(s,was,byHand){
+  const row=document.createElement('div');
+  row.className='subrow'+(s.expired?' bad':'');
+  row.dataset.product=s.product||'';
+  if(byHand)row.dataset.hand='1';
+  row.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;'
+    +'margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)';
+  (typeof SUB_COLS!=='undefined'?SUB_COLS:[]).forEach(c=>{
+    const w=document.createElement('div');
+    const lb=document.createElement('label');lb.textContent=c.t;
+    lb.style.cssText='font-size:10px;letter-spacing:.05em';
+    const f=document.createElement('input');
+    f.className='sub_'+c.k;
+    f.value=(was&&was[c.k]!==undefined&&was[c.k]!=='')?was[c.k]:(s[c.k]||'');
+    if(c.k==='qty')f.placeholder='how much is on site';
+    if(c.k==='store'&&!f.value)f.placeholder='where it is kept on site';
+    f.addEventListener('input',()=>{if(typeof refresh==='function')refresh();});
+    w.appendChild(lb);w.appendChild(f);row.appendChild(w);
+  });
+  if(byHand){
+    const b=document.createElement('button');b.type='button';b.className='rm';b.textContent='Remove';
+    b.style.alignSelf='end';
+    b.addEventListener('click',()=>{row.remove();if(typeof refresh==='function')refresh();});
+    row.appendChild(b);
+  }
+  return row;
+}
+function addSubByHand(){
+  const name=(document.getElementById('sdsHand')||{}).value||'';
+  const n=name.trim();
+  if(!n)return;
+  const host=document.getElementById('subs');
+  host.appendChild(subRow({product:n},{},true));
+  document.getElementById('sdsHand').value='';
+  if(typeof refresh==='function')refresh();
+}
+/* anything ticked whose SDS has run out, for the build warnings */
+function expiredSds(){
+  const host=document.getElementById('subs');
+  if(!host)return [];
+  return Array.from(host.children).map(r=>r.dataset.product).filter(Boolean)
+    .map(p=>SDS.find(x=>x.product===p)).filter(x=>x&&x.expired)
+    .map(x=>x.product+': SDS expired '+x.sds+'; get the current SDS before site');
+}
+
+/* ---- the job picker ---------------------------------------------------- */
+let JOBS=[];
+async function loadJobs(){
+  const note=document.getElementById('jobNote');
+  const say=t=>{if(note)note.textContent=t;};
+  const ep=schedEndpoint();
+  if(!ep){say('No schedule address set.');return;}
+  try{
+    const r=await fetch(ep+(ep.indexOf('?')>=0?'&':'?')+'action=arcpJobs'+_rk(),{method:'GET',redirect:'follow'});
+    if(!r.ok)throw new Error('answered '+r.status);
+    const d=await r.json();
+    JOBS=(d&&d.jobs)||[];
+    say(JOBS.length?JOBS.length+' current and upcoming jobs on the schedule.':'The schedule returned no jobs.');
+    renderJobList();
+  }catch(e){
+    say('Job list not loaded ('+((e&&e.message)||e)+'). Type a job number instead.');
+  }
+}
+function jobLabel(j){
+  const d=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));return m?(+m[3]+'/'+ +m[2]):'';};
+  const span=[d(j.d1),d(j.d2)].filter(Boolean).join('–');
+  return [j.j,j.s,j.c].filter(Boolean).join('  ·  ')+(span?('  ·  '+span):'');
+}
+function renderJobList(){
+  const sel=document.getElementById('jobPick');
+  if(!sel)return;
+  const q=((document.getElementById('jobFind')||{}).value||'').trim().toLowerCase();
+  const b=((document.getElementById('jobBranch')||{}).value||'').trim();
+  const use=JOBS.filter(j=>(!b||j.b===b)&&(!q||jobLabel(j).toLowerCase().indexOf(q)>=0));
+  sel.innerHTML='<option value="">'+(use.length?'— pick a job —':'— nothing matches —')+'</option>'
+    +use.map(j=>'<option value="'+String(j.j).replace(/"/g,'&quot;')+'">'
+      +String(jobLabel(j)).replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</option>').join('');
+}
+function initSchedLists(){
+  const on=(id,ev,fn)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev,fn);};
+  on('sdsFind','input',renderSdsPicker);
+  on('sdsAdd','click',addSubByHand);
+  on('sdsHand','keydown',e=>{if(e.key==='Enter'){e.preventDefault();addSubByHand();}});
+  on('sdsReload','click',loadSDS);
+  on('jobFind','input',renderJobList);
+  on('jobBranch','change',renderJobList);
+  on('jobReload','click',loadJobs);
+  on('jobPick','change',()=>{
+    const sel=document.getElementById('jobPick');
+    if(!sel.value)return;
+    const j=document.getElementById('pullJob');
+    if(j)j.value=sel.value;
+    if(typeof pullJob==='function')pullJob();
+  });
+  loadSDS();loadJobs();
+}
+
+/* ================= the licensed assessor register (v5) =================
+   265 assessors off the WorkSafe public register, served by the schedule.
+   Nothing is kept in this file. */
+let LAAS=[];
+const LAA_REGIONS={
+  Auckland:['Auckland','Northland','Waikato','North Island (general)'],
+  Wellington:['Wellington','Manawatū-Whanganui',"Hawke's Bay",'North Island (general)'],
+  Christchurch:['Canterbury','West Coast','South Island (general)'],
+  Nelson:['Nelson / Tasman','Marlborough','West Coast','South Island (general)']
+};
+async function loadAssessors(){
+  const note=document.getElementById('laaNote');
+  const say=t=>{if(note)note.textContent=t;};
+  const ep=schedEndpoint();
+  if(!ep){say('Assessor register not loaded — no schedule address set. Type the details below.');return;}
+  try{
+    const r=await fetch(ep+(ep.indexOf('?')>=0?'&':'?')+'action=assessors'+_rk(),{method:'GET',redirect:'follow'});
+    if(!r.ok)throw new Error('answered '+r.status);
+    const d=await r.json();
+    LAAS=((d&&d.assessors)||[]).map(a=>({
+      name:a.n||'', lic:a.lic||'', status:a.st||'', expiry:nzDate(a.x), ok:a.ok!==false,
+      co:a.co||'', ph:a.ph||'', em:a.em||'', web:a.web||'',
+      rg:Array.isArray(a.rg)?a.rg:[]
+    })).filter(a=>a.name).sort((x,y)=>x.name.localeCompare(y.name));
+    const bad=LAAS.filter(a=>!a.ok).length;
+    say(LAAS.length+' assessors on the licence register'
+        +(d.updated?' (updated '+nzDate(d.updated)+')':'')
+        +(bad?'  ·  '+bad+' not current':''));
+    renderAssessors();
+  }catch(e){
+    say('Assessor register not loaded ('+((e&&e.message)||e)+'). Type the details below.');
+  }
+}
+function laaLabel(a){
+  return a.name+(a.co?(' – '+a.co):'')+(a.lic?(' ('+a.lic+')'):'')
+    +(a.ok?'':'  ·  LICENCE NOT CURRENT');
+}
+/* the branch's own regions first, then nationwide, then the rest */
+function renderAssessors(){
+  const sel=document.getElementById('laaPick');
+  if(!sel)return;
+  const q=((document.getElementById('laaFind')||{}).value||'').trim().toLowerCase();
+  const br=((document.getElementById('branch')||{}).value||'');
+  const mine=LAA_REGIONS[br]||[];
+  const hit=a=>!q||(a.name+' '+a.co+' '+a.lic).toLowerCase().indexOf(q)>=0;
+  const near=LAAS.filter(a=>hit(a)&&a.rg.some(r=>mine.indexOf(r)>=0));
+  const nat=LAAS.filter(a=>hit(a)&&near.indexOf(a)<0&&a.rg.indexOf('Nationwide')>=0);
+  const rest=LAAS.filter(a=>hit(a)&&near.indexOf(a)<0&&nat.indexOf(a)<0);
+  const esc2=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const grp=(label,list)=>list.length
+    ? '<optgroup label="'+esc2(label)+'">'
+      +list.map(a=>'<option value="'+esc2(a.lic||a.name)+'">'+esc2(laaLabel(a))+'</option>').join('')
+      +'</optgroup>' : '';
+  const any=near.length||nat.length||rest.length;
+  sel.innerHTML='<option value="">'+(any?'— select —':'— nothing matches —')+'</option>'
+    +grp((br||'This branch')+' and nearby regions',near)
+    +grp('Nationwide',nat)
+    +grp('Other regions',rest);
+}
+function findAssessor(key){
+  const k=String(key||'').trim();
+  if(!k)return null;
+  return LAAS.find(a=>a.lic&&a.lic.toLowerCase()===k.toLowerCase())
+      ||LAAS.find(a=>a.name.toLowerCase()===k.toLowerCase())||null;
+}
+/* what the schedule sends: "Janice Andrews – Aerem Ltd (AA24040013)", or older
+   free text. A licence number wins; then a name; otherwise the text stands. */
+function matchAssessor(text){
+  const t=String(text||'').trim();
+  if(!t)return null;
+  const lic=/\(?\b(AA\d{6,})\b\)?/i.exec(t);
+  if(lic){
+    const a=LAAS.find(x=>x.lic&&x.lic.toLowerCase()===lic[1].toLowerCase());
+    if(a)return a;
+  }
+  const bare=t.split(/\s[–—-]\s|\(/)[0].trim().toLowerCase();
+  return LAAS.find(a=>a.name.toLowerCase()===bare)
+      ||LAAS.find(a=>bare&&a.name.toLowerCase().indexOf(bare)>=0)
+      ||LAAS.find(a=>a.co&&bare&&a.co.toLowerCase().indexOf(bare)>=0)
+      ||null;
+}
+let LAAWARN='';
+function applyAssessor(a,typed){
+  const set=(id,val)=>{const e=document.getElementById(id);if(e&&val!==undefined){e.value=val;
+    e.dispatchEvent(new Event('input',{bubbles:true}));}};
+  if(!a){
+    LAAWARN=typed?('Assessor "'+typed+'" not found in the licence register — check the licence before the clearance.'):'';
+    if(typeof refresh==='function')refresh();
+    return false;
+  }
+  set('laaCompany',a.co||'');
+  set('laaLicence',a.lic||'');
+  set('laaContact',[a.name,a.ph,a.em].filter(Boolean).join('  ·  '));
+  const sel=document.getElementById('laaPick');
+  if(sel&&a.lic)sel.value=a.lic;
+  LAAWARN='';
+  if(!a.ok)LAAWARN=a.name+': licence '+a.lic+' is '+(a.status||'not current')
+    +(a.expiry?(', expiry '+a.expiry):'')+' — confirm it is renewed before the clearance.';
+  if(typeof refresh==='function')refresh();
+  return true;
+}
+/* the licence must still be live at the end of the job */
+function laaExpiryWarning(){
+  const sel=document.getElementById('laaPick');
+  const a=sel?findAssessor(sel.value):null;
+  if(!a||!a.expiry)return '';
+  const end=(document.getElementById('endDate')||{}).value||'';
+  if(!end)return '';
+  const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(a.expiry);
+  if(!m)return '';
+  const exp=new Date(+m[3],+m[2]-1,+m[1]);
+  if(exp>=new Date(end+'T00:00:00'))return '';
+  return a.name+': licence expires '+a.expiry+', before the job finishes — check the renewal.';
+}
+function laaWarnings(){
+  return [LAAWARN,laaExpiryWarning()].filter(Boolean);
+}
+function initAssessors(){
+  const on=(id,ev,fn)=>{const e=document.getElementById(id);if(e)e.addEventListener(ev,fn);};
+  on('laaFind','input',renderAssessors);
+  on('laaReload','click',loadAssessors);
+  on('branch','change',renderAssessors);
+  on('laaPick','change',()=>{
+    const sel=document.getElementById('laaPick');
+    if(!sel.value){LAAWARN='';return;}
+    applyAssessor(findAssessor(sel.value),'');
+  });
+  loadAssessors();
+}
+
+/* ================= the approved documents, served by the schedule =========
+   The template used to be picked by hand every session, so a plan could be
+   built on a stale copy or on the trial without anyone noticing. The schedule
+   now serves the approved files; the picker stays for a one-off. */
+const DOC_FEEDS=[
+  {action:'template', label:'ARCP and SSSP template', note:'noteA', load:'arcp'},
+  {action:'methodlib',label:'Method Library',          note:'noteL', load:'lib'},
+  {action:'swmsblank',label:'Blank SWMS',              note:'noteS', load:'blank'}
+];
+/* a megabyte each, so they are kept in IndexedDB and only fetched when the
+   schedule reports a revision we do not already hold */
+function docCache(){
+  return new Promise(res=>{
+    let db=null;
+    try{
+      const rq=indexedDB.open('arcp_docs',1);
+      rq.onupgradeneeded=()=>{ rq.result.createObjectStore('docs'); };
+      rq.onsuccess=()=>{ db=rq.result; res({
+        get:k=>new Promise(r=>{
+          try{const t=db.transaction('docs').objectStore('docs').get(k);
+              t.onsuccess=()=>r(t.result||null);t.onerror=()=>r(null);}catch(e){r(null);}
+        }),
+        put:(k,v)=>new Promise(r=>{
+          try{const t=db.transaction('docs','readwrite').objectStore('docs').put(v,k);
+              t.onsuccess=()=>r(true);t.onerror=()=>r(false);}catch(e){r(false);}
+        }),
+        del:k=>new Promise(r=>{
+          try{const t=db.transaction('docs','readwrite').objectStore('docs').delete(k);
+              t.onsuccess=()=>r(true);t.onerror=()=>r(false);}catch(e){r(false);}
+        })
+      }); };
+      rq.onerror=()=>res(null);
+    }catch(e){res(null);}
+  });
+}
+function b64ToBytes(b64){
+  const s=atob(String(b64).replace(/^data:[^,]*,/,''));
+  const out=new Uint8Array(s.length);
+  for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);
+  return out;
+}
+let DOCS_NOTE='';
+async function loadApprovedDocs(force,only){
+  const note=document.getElementById('docsNote');
+  const say=t=>{DOCS_NOTE=t;if(note)note.innerHTML=t;};
+  const ep=schedEndpoint();
+  if(!ep){say('No schedule address set — load the template with the picker below.');return;}
+  const cache=await docCache();
+  const done=[],failed=[];
+  for(const f of DOC_FEEDS){
+    if(only&&f.action!==only)continue;
+    try{
+      const url=ep+(ep.indexOf('?')>=0?'&':'?')+'action='+f.action+_rk();
+      const r=await fetch(url,{method:'GET',redirect:'follow'});
+      if(!r.ok)throw new Error('answered '+r.status);
+      const d=await r.json();
+      if(!d||d.ok===false)throw new Error((d&&d.error)||'not available');
+      /* The Method Library is a set — 27 single-method files, not one combined
+         document. The template and blank SWMS come back as a set of one. So
+         everything is read through files[]; a lone top-level b64 is wrapped. */
+      let list=Array.isArray(d.files)?d.files.filter(x=>x&&x.b64):[];
+      if(!list.length&&d.b64)list=[{name:d.name||(f.action+'.docx'),b64:d.b64}];
+      const key=f.action,stamp=String(d.rev||'')+'|'+String(d.updated||'')+'|'+String(d.name||'');
+      let files=null,from='the schedule';
+      const held=cache?await cache.get(key):null;
+      /* an entry from an older build holds one blob under .bytes */
+      if(!force&&held&&held.stamp===stamp){
+        if(held.files&&held.files.length)        {files=held.files;from='this computer';}
+        else if(held.bytes)                      {files=[{name:held.name||'',bytes:held.bytes}];from='this computer';}
+      }
+      if(!files){
+        if(!list.length)throw new Error('the schedule sent no file');
+        files=list.map(x=>({name:x.name||(f.action+'.docx'),bytes:b64ToBytes(x.b64)}));
+        /* the whole set is one cache entry, replaced whole on every publish */
+        if(cache)await cache.put(key,{stamp:stamp,files:files,name:d.name||''});
+      }
+      const DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const asFile=x=>new File([x.bytes],x.name,{type:DOCX});
+      if(f.load==='arcp')await loadARCP(asFile(files[0]));
+      else if(f.load==='lib')await loadLibs(files.map(asFile));
+      else if(f.load==='blank'&&typeof loadBlankSwms==='function')await loadBlankSwms(asFile(files[0]));
+      const count=files.length;
+      done.push(f.label
+        +(d.rev?(' Rev '+d.rev):'')
+        +(count>1?(' \u00b7 '+count+' methods'):'')
+        +' <span style="color:var(--mute)">from '+from+'</span>');
+    }catch(e){
+      failed.push(f.label+' ('+((e&&e.message)||e)+')');
+    }
+  }
+  let msg='';
+  if(done.length)msg+='<b>Loaded from the schedule:</b> '+done.join('  \u00b7  ');
+  if(failed.length)msg+=(msg?'<br>':'')+'<span style="color:var(--red)">Not loaded: '+failed.join('; ')
+    +' \u2014 use the pickers below.</span>';
+  say(msg||'Nothing came back from the schedule \u2014 use the pickers below.');
+  if(typeof refresh==='function')refresh();
+}
+function initApprovedDocs(){
+  const b=document.getElementById('docsReload');
+  if(b)b.addEventListener('click',()=>loadApprovedDocs(true));
+  loadApprovedDocs(false);
+}
+
+/* Uploads happen in the schedule itself (Admin -> ARCP documents), not here,
+   so the builder holds no admin key and no upload panel. */
+
 </script>
 <script>
 /* ARCP Builder — review spec and document fill.
@@ -1912,17 +2837,16 @@ const REVIEW=[
    {id:'a2type',label:'Type of asbestos identified',type:'checks',
      options:['Chrysotile','Amosite','Crocidolite','Other / mixed','Presumed']},
    {id:'a2cond',label:'Condition of the material',type:'text'},
-   {id:'a2qty',label:'Estimated quantity (m² / lm / tonnes)',type:'text'},
-   {id:'a2ext',label:'Location and extent of each ACM',type:'text'},
+   {id:'a2qty',label:'Estimated quantity (m² / lm / tonnes)',type:'text',from:'jobQty'},
+   {id:'a2ext',label:'Location and extent of each ACM',type:'text',from:'jobExtent'},
    {id:'a2non',label:'Non-asbestos work in the same contract',type:'text',def:'None'},
    {id:'a2stage',label:'Staging / sequencing summary',type:'text',def:'Single stage'},
    {id:'a2dur',label:'Anticipated duration of removal',type:'text'},
    {id:'a2notif',label:'Is the work notifiable?',type:'yesno',def:'Yes'}
  ]},
+ /* The supervisor and second supervisor are chosen with the crew in step 4 and
+    written into A6 from there, so they are not asked for again here. */
  {sec:'A6',title:'Key contacts',fields:[
-   {id:'a6sup',label:'Asbestos Supervisor (licensed)',type:'crew'},
-   {id:'a6sup2',label:'Second Supervisor (if applicable)',type:'crew'},
-   {id:'a6hs',label:'Site H&S representative',type:'crew'},
    {id:'a6waste',label:'Waste transport contractor',type:'text'},
    {id:'a6disp',label:'Disposal facility',type:'text',from:'branchFacility'}
  ]},
@@ -1940,6 +2864,12 @@ const REVIEW=[
    {id:'b9trades',label:'Other trades working elsewhere on site?',type:'noyes',def:'No'},
    {id:'b9occ',label:'Site to be occupied during removal?',type:'noyes',def:'No'}
  ]},
+ {sec:'B10',title:'Decontamination facilities',fields:[
+   {id:'b10applies',label:'Does B10 apply to this job?',type:'pick',options:['Yes','N/A']}
+ ]},
+ {sec:'B12',title:'Waste and bag lock',fields:[
+   {id:'b12applies',label:'Does B12 apply to this job?',type:'pick',options:['Yes','N/A']}
+ ]},
  {sec:'B14',title:'Tools, plant and equipment',fields:[
    {id:'b14hand',label:'Hand tools on this job',type:'checks',all:true,
      options:['Hammers','Chisels and bolsters','Nail pullers and dogears','Wrecking bars and pry bars',
@@ -1953,9 +2883,9 @@ const REVIEW=[
    {id:'b17prod',label:'Product to be used',type:'text'}
  ]},
  {sec:'B18',title:'Waste transport and disposal',fields:[
-   {id:'b18fac',label:'Disposal facility for this job',type:'text',from:'branchFacility'},
+   /* The disposal facility and the waste contractor are answered once, in A6
+      key contacts, and written into B18 from there. */
    {id:'b18cont',label:'Waste containment on site',type:'pick',options:['Lined skip','Hazi bag','Wrapped parcels'],def:'Lined skip'},
-   {id:'b18carrier',label:'Waste transport contractor',type:'text'},
    {id:'b18loads',label:'Estimated number of loads',type:'text'}
  ]},
  {sec:'C5',title:'Consents and environmental controls',fields:[
@@ -1974,15 +2904,14 @@ const REVIEW=[
    {id:'c6assembly',label:'Assembly point',type:'text'},
    {id:'c6exit',label:'Emergency exit route from the enclosure',type:'text',def:'Through the decontamination unit, or the nearest marked exit if blocked'},
    {id:'c6kit',label:'First aid kit location',type:'text',def:'Site vehicle and clean end of the decontamination unit'},
-   {id:'c6aider',label:'Trained first aider on site',type:'crew'},
+   /* the first aider is picked with the crew in step 4 */
    {id:'c6ext',label:'Fire extinguisher location and type',type:'text',def:'Dry powder — site vehicle and clean end of the unit'},
    {id:'c6ed',label:'Nearest emergency department',type:'text'},
    {id:'c6111',label:'Site address to give the 111 operator',type:'text',from:'siteAddress'},
    {id:'c6vehicle',label:'Emergency vehicle access route',type:'text'}
  ]},
  {sec:'C8',title:'Declaration',fields:[
-   {id:'c8prep',label:'Prepared by (BM / PM)',type:'crew'},
-   {id:'c8rev',label:'Reviewed by (Branch Manager)',type:'crew'},
+   /* prepared by is answered in step 2; the branch manager comes from the branch */
    {id:'c8app',label:'Approved by (GM Ops — where required)',type:'text',def:''}
  ]}
 ];
@@ -2017,12 +2946,72 @@ function findRow(tbl,rx){
   }
   return null;
 }
+/* A newline is only whitespace to Word, so text typed over several lines - the
+   job description off the schedule, say - needs a real w:br between the lines
+   or it all collapses onto one. */
+function lineRuns(d,s,model){
+  const lines=String(s).split(/\r?\n/);
+  const out=[];
+  lines.forEach((line,i)=>{
+    const r=d.createElementNS(nsW,'w:r');
+    const rPr=model&&kidsOf(model,'rPr')[0];
+    if(rPr)r.appendChild(rPr.cloneNode(true));
+    if(i)r.appendChild(d.createElementNS(nsW,'w:br'));
+    const t=d.createElementNS(nsW,'w:t');
+    t.textContent=line;t.setAttribute('xml:space','preserve');
+    r.appendChild(t);
+    out.push(r);
+  });
+  return out;
+}
 function setCell(tc,s){
   const ps=kidsOf(tc,'p'); if(!ps.length)return false;
+  const d=tc.ownerDocument,multi=/\r?\n/.test(String(s));
   const ts=allOf(ps[0],'t');
-  if(ts.length){ts[0].textContent=s;ts[0].setAttribute('xml:space','preserve');for(let i=1;i<ts.length;i++)ts[i].textContent='';return true;}
-  const d=tc.ownerDocument,r=d.createElementNS(nsW,'w:r'),t=d.createElementNS(nsW,'w:t');
-  t.textContent=s;t.setAttribute('xml:space','preserve');r.appendChild(t);ps[0].appendChild(r);return true;
+  if(ts.length){
+    if(!multi){
+      ts[0].textContent=s;ts[0].setAttribute('xml:space','preserve');
+      for(let i=1;i<ts.length;i++)ts[i].textContent='';
+      return true;
+    }
+    /* keep the first run's look, drop the rest, then lay the lines out */
+    const first=ts[0].parentNode;
+    if(!first||first.parentNode!==ps[0]){   /* run sits inside an sdt or a link */
+      ts[0].textContent=String(s).replace(/\r?\n+/g,'  ·  ');
+      ts[0].setAttribute('xml:space','preserve');
+      for(let i=1;i<ts.length;i++)ts[i].textContent='';
+      return true;
+    }
+    kidsOf(ps[0],'r').forEach(r=>{if(r!==first)ps[0].removeChild(r);});
+    const runs=lineRuns(d,s,first);
+    ps[0].removeChild(first);
+    runs.forEach(r=>ps[0].appendChild(r));
+    return true;
+  }
+  lineRuns(d,s,null).forEach(r=>ps[0].appendChild(r));
+  return true;
+}
+/* Some cells carry a pale fill in the template. Where the tool fills them in,
+   they are set white so a finished plan reads the same as every other table.
+   tcPr keeps a fixed child order: tcW, gridSpan, tcBorders, shd, tcMar, vAlign. */
+function whiten(tc){
+  if(!tc)return;
+  let pr=kidsOf(tc,'tcPr')[0];
+  if(!pr){
+    pr=tc.ownerDocument.createElementNS(nsW,'w:tcPr');
+    tc.insertBefore(pr,tc.firstChild);
+  }
+  let shd=kidsOf(pr,'shd')[0];
+  if(!shd){
+    shd=tc.ownerDocument.createElementNS(nsW,'w:shd');
+    const after=['tcW','gridSpan','tcBorders'];
+    let at=null;
+    Array.from(pr.childNodes).forEach(n=>{if(n.nodeType===1&&after.indexOf(n.localName)>=0)at=n;});
+    pr.insertBefore(shd,at?at.nextSibling:pr.firstChild);
+  }
+  shd.setAttributeNS(nsW,'w:val','clear');
+  shd.setAttributeNS(nsW,'w:color','auto');
+  shd.setAttributeNS(nsW,'w:fill','FFFFFF');
 }
 function isCheckbox(sdt){return sdt.getElementsByTagNameNS(nsW14,'checkbox').length>0;}
 function setTick(sdt,on){
@@ -2057,9 +3046,20 @@ function tickChoice(tc,word){
   return markOne(tc,word,'after');
 }
 /* box sits before its label: "[ ] Hammers" */
+/* Some cells put the box before the label ("☐ Hammers"), others after
+   ("Chrysotile ☐"). Picking the wrong side ticks the option next door —
+   "Presumed" landing on "Other / mixed". Work out which way this cell runs. */
+function boxSide(tc){
+  const sc=cellScan(tc);
+  if(!sc.boxes.length)return 'after';
+  const first=sc.boxes.map(b=>b.pos).sort((a,b)=>a-b)[0];
+  const letter=sc.s.search(/[A-Za-z]/);
+  return (letter<0||first<letter)?'before':'after';
+}
 function tickAll(tc,words){
   clearBoxes(tc);
-  let n=0;words.forEach(w=>{if(markOne(tc,w,'before'))n++;});
+  const side=boxSide(tc);
+  let n=0;words.forEach(w=>{if(markOne(tc,w,side))n++;});
   return n;
 }
 function markOne(tc,word,prefer){
@@ -2134,6 +3134,7 @@ function fillReview(doc,R,ctx){
     const sdtRow=(rx,val)=>{
       const r=findRow(T_A6b,rx); if(!r||!val)return;
       const cs=kidsOf(r,'tc'); const s=allOf(cs[1],'sdt')[0];
+      whiten(cs[1]);
       if(s){const pr=kidsOf(s,'sdtPr')[0];if(pr)kidsOf(pr,'showingPlcHdr').forEach(n=>pr.removeChild(n));
         const sc=kidsOf(s,'sdtContent')[0];const ts=sc?allOf(sc,'t'):[];
         if(ts.length){ts[0].textContent=val;for(let i=1;i<ts.length;i++)ts[i].textContent='';}}
@@ -2167,9 +3168,10 @@ function fillReview(doc,R,ctx){
   }
   if(T_B9n)setRow(T_B9n,/^Number of stages/,R.b9stages);
   // B10 / B12 apply
-  [[T_B10,'B10'],[T_B12,'B12']].forEach(([t,n])=>{
-    if(!t)return;
-    if(choiceRow(t,/^Applies to this job/,ctx.cls==='Non-asbestos'?'N/A':'Yes'))done.push(n+' applies');
+  /* only what the PM answered in the builder: nothing is ticked by guesswork */
+  [[T_B10,'B10',R.b10applies],[T_B12,'B12',R.b12applies]].forEach(([t,n,ans])=>{
+    if(!t||!ans)return;
+    if(choiceRow(t,/^Applies to this job/,ans))done.push(n+' '+(ans==='Yes'?'applies':'not applicable'));
   });
   // B14
   if(T_B14){
@@ -2377,6 +3379,7 @@ function fillMatrix(doc,people,branch,todayStr){
   people.forEach((p,i)=>{
     const cs=kidsOf(all[i+1],'tc');
     if(!cs.length)return;
+    cs.forEach(whiten);
     if(cs[0])setCell(cs[0],p.n);
     if(cs[1])setCell(cs[1],p.r);
     MATRIX_COLS.forEach((key,ci)=>{
@@ -2477,6 +3480,7 @@ function setComboRow(doc,rowRx,display){
   for(let i=1;i<ts.length;i++)ts[i].textContent='';
   const pr=kidsOf(sdt,'sdtPr')[0];
   if(pr)kidsOf(pr,'showingPlcHdr').forEach(p=>pr.removeChild(p));
+  whiten(tc);
   return true;
 }
 
@@ -2671,6 +3675,1187 @@ function fillB13Extent(doc,location,qty){
   return n;
 }
 
+/* ---------- A5 notification answers and A8 notified parties ---------- */
+
+/* the typed reason or reference goes after the tick boxes, which must survive */
+function appendText(tc,s){
+  if(!tc||!s)return false;
+  const ps=kidsOf(tc,'p');
+  if(!ps.length)return false;
+  const p=ps[ps.length-1],d=tc.ownerDocument;
+  const model=kidsOf(p,'r').slice(-1)[0];
+  lineRuns(d,' '+s,model).forEach(r=>p.appendChild(r));
+  return true;
+}
+function rowCell(doc,rx,i){
+  const r=rowAnywhere(doc,rx);
+  if(!r)return null;
+  return kidsOf(r,'tc')[i===undefined?1:i]||null;
+}
+function fillNotification(doc,n){
+  let c,done=0;
+  if(n.five){
+    c=rowCell(doc,/^Five clear days given/);
+    if(c&&tickChoice(c,n.five)){done++;if(n.five==='No'&&n.reason)appendText(c,n.reason);}
+  }
+  if(n.cls){
+    c=rowCell(doc,/^Class of work notified/);
+    if(c&&tickChoice(c,n.cls))done++;
+  }
+  if(n.amended){
+    c=rowCell(doc,/^Notification amended during the job/);
+    if(c&&tickChoice(c,n.amended)){done++;if(n.amended==='Yes'&&n.amendRef)appendText(c,n.amendRef);}
+  }
+  /* ticked from the attachment itself: the confirmation is in Appendix 1 */
+  if(n.attached){
+    c=rowCell(doc,/^Confirmation attached at Appendix 1/);
+    if(c&&tickChoice(c,'Yes'))done++;
+  }
+  return done;
+}
+
+/* A8 — every party told about the removal. One row each, as the table prints. */
+const PARTIES=[
+  {k:'worksafe', t:'WorkSafe New Zealand', fixed:1},
+  {k:'client',   t:'Client / PCBU'},
+  {k:'head',     t:'Head contractor'},
+  {k:'owner',    t:'Building owner'},
+  {k:'occupier', t:'Occupier / tenant'},
+  {k:'adjacent', t:'Adjacent occupiers'},
+  {k:'neighbour',t:'Neighbours'},
+  {k:'laa',      t:'Licensed Asbestos Assessor'},
+  {k:'other',    t:'Other'}
+];
+function fillParties(doc,rows){
+  const t=findTbl(doc,/^Party Name Contact Date notified By whom/);
+  if(!t)return 0;
+  let done=0;
+  PARTIES.forEach(p=>{
+    const v=rows[p.k];
+    if(!v)return;
+    const r=findRow(t,new RegExp('^'+p.t.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')));
+    if(!r)return;
+    const cs=kidsOf(r,'tc');
+    let wrote=false;
+    [[1,v.name],[2,v.contact],[3,v.date],[4,v.by]].forEach(([i,val])=>{
+      if(!cs[i]||!val)return;
+      /* WorkSafe already carries its own name and number in the template */
+      if(p.fixed&&i<3&&norm(txt(cs[i])))return;
+      setCell(cs[i],val);wrote=true;
+    });
+    if(wrote)done++;
+  });
+  return done;
+}
+
+/* B15 — the location column of the air monitoring programme, row by row as the
+   table prints. Only what the PM typed is written. */
+const MON_ROWS=[
+  ['bg',      /^Background/],
+  ['base',    /^Baseline/],
+  ['ctrlA',   /^Control \(Class A\)/],
+  ['ctrlB',   /^Control \(Class B\)/],
+  ['exposure',/^Exposure/],
+  ['clear',   /^Clearance/]
+];
+function fillMonitoring(doc,m){
+  const t=findTbl(doc,/^Monitoring type Purpose When Location/);
+  if(!t)return 0;
+  let n=0;
+  MON_ROWS.forEach(([k,rx])=>{
+    const v=m[k];
+    if(!v)return;
+    const r=findRow(t,rx);
+    if(!r)return;
+    const cs=kidsOf(r,'tc');
+    if(cs[3]&&setCell(cs[3],v))n++;
+  });
+  return n;
+}
+
+/* The hazard table ends with numbered "Site-specific hazard" rows. Whatever the
+   PM entered goes into them, and extra rows are cloned when there are more. */
+function fillHazards(doc,list){
+  if(!list||!list.length)return 0;
+  const t=findTbl(doc,/^# Hazard \/ risk Potential consequence/);
+  if(!t)return 0;
+  const rows=kidsOf(t,'tr');
+  let spare=rows.filter(r=>/^Site-specific hazard/.test(txt(kidsOf(r,'tc')[1]||r)));
+  if(!spare.length)return 0;
+  const model=spare[spare.length-1];
+  let last=model,no=0;
+  const firstNo=parseInt(txt(kidsOf(spare[0],'tc')[0]),10)||18;
+  while(spare.length<list.length){
+    const nr=model.cloneNode(true);
+    last.parentNode.insertBefore(nr,last.nextSibling);
+    last=nr;spare.push(nr);
+  }
+  list.forEach((h,i)=>{
+    const cs=kidsOf(spare[i],'tc');
+    if(cs.length<11)return;
+    setCell(cs[0],String(firstNo+i));
+    setCell(cs[1],h.name);
+    setCell(cs[2],h.cons);
+    setCell(cs[3],h.l1);setCell(cs[4],h.s1);setCell(cs[5],h.r1);
+    setCell(cs[6],h.ctrl);
+    setCell(cs[7],h.lev);
+    setCell(cs[8],h.l2);setCell(cs[9],h.s2);setCell(cs[10],h.r2);
+    no++;
+  });
+  return no;
+}
+
+/* The competency matrix is wider than the printable page, so its last columns
+   fall off the edge. Scale the grid to the width actually available. */
+/* the narrowest printable width in the document, so the table fits whichever
+   section it lands in */
+function pageWidth(doc){
+  const body=doc.getElementsByTagNameNS(nsW,'body')[0];
+  if(!body)return 0;
+  let best=0;
+  allOf(body,'sectPr').forEach(sp=>{
+    const sz=kidsOf(sp,'pgSz')[0],mar=kidsOf(sp,'pgMar')[0];
+    if(!sz||!mar)return;
+    const w=parseInt(sz.getAttributeNS(nsW,'w')||'0',10);
+    const l=parseInt(mar.getAttributeNS(nsW,'left')||'0',10);
+    const r=parseInt(mar.getAttributeNS(nsW,'right')||'0',10);
+    const av=w-l-r;
+    if(av>0&&(!best||av<best))best=av;
+  });
+  return best;
+}
+function fitTable(doc,tbl,width,floor){
+  const avail=width||pageWidth(doc);
+  if(!tbl||!avail)return false;
+  const grid=kidsOf(tbl,'tblGrid')[0];
+  if(!grid)return false;
+  const cols=kidsOf(grid,'gridCol');
+  if(!cols.length)return false;
+  const widths=cols.map(c=>parseInt(c.getAttributeNS(nsW,'w')||'0',10));
+  const total=widths.reduce((a,b)=>a+b,0);
+  if(!total)return false;
+  /* even inside the page, the table is pinned to a fixed layout: left to decide
+     for itself Word widens columns to the content and walks off the edge */
+  /* a width passed in is a width to use: spread the table across it, then lift
+     any column under the floor so dates do not break across two lines */
+  const f=(width||total>avail)?avail/total:1;
+  const scaled=widths.map(w=>Math.max(220,Math.floor(w*f)));
+  if(floor){
+    let owed=0;
+    scaled.forEach((w,i)=>{ if(w<floor){owed+=floor-w;scaled[i]=floor;} });
+    while(owed>0){
+      const over=scaled.map((w,i)=>({i,w})).filter(c=>c.w>floor).sort((a,b)=>b.w-a.w);
+      if(!over.length)break;
+      const take=Math.max(1,Math.min(owed,Math.ceil(owed/over.length)));
+      let moved=0;
+      for(const c of over){
+        if(owed<=0)break;
+        const give=Math.min(take,owed,scaled[c.i]-floor);
+        if(give<=0)continue;
+        scaled[c.i]-=give;owed-=give;moved+=give;
+      }
+      if(!moved)break;
+    }
+  }
+  /* keep the total honest after rounding */
+  let drift=scaled.reduce((a,b)=>a+b,0)-avail;
+  for(let i=scaled.length-1;i>=0&&drift>0;i--){
+    const give=Math.min(drift,scaled[i]-220);
+    scaled[i]-=give;drift-=give;
+  }
+  cols.forEach((c,i)=>c.setAttributeNS(nsW,'w:w',String(scaled[i])));
+  kidsOf(tbl,'tr').forEach(tr=>{
+    kidsOf(tr,'tc').forEach((tc,i)=>{
+      const pr=kidsOf(tc,'tcPr')[0];if(!pr)return;
+      const tw=kidsOf(pr,'tcW')[0];if(!tw)return;
+      const span=kidsOf(pr,'gridSpan')[0];
+      const n=span?parseInt(span.getAttributeNS(nsW,'val')||'1',10):1;
+      let w=0;for(let k=0;k<n&&scaled[i+k]!==undefined;k++)w+=scaled[i+k];
+      if(w){tw.setAttributeNS(nsW,'w:w',String(w));tw.setAttributeNS(nsW,'w:type','dxa');}
+    });
+  });
+  const pr=kidsOf(tbl,'tblPr')[0];
+  if(pr){
+    let tw=kidsOf(pr,'tblW')[0];
+    if(tw){tw.setAttributeNS(nsW,'w:w',String(avail));tw.setAttributeNS(nsW,'w:type','dxa');}
+    let lay=kidsOf(pr,'tblLayout')[0];
+    if(!lay){
+      lay=doc.createElementNS(nsW,'w:tblLayout');
+      /* tblPr keeps a fixed order: tblLayout sits after tblBorders and shd,
+         and before tblCellMar, tblLook and the rest */
+      let at=null;
+      ['tblCellMar','tblLook','tblCaption','tblDescription'].forEach(n=>{
+        if(at)return;
+        const e=kidsOf(pr,n)[0];
+        if(e)at=e;
+      });
+      if(at)pr.insertBefore(lay,at);else pr.appendChild(lay);
+    }
+    lay.setAttributeNS(nsW,'w:type','fixed');
+  }
+  return true;
+}
+function fitMatrix(doc){
+  const t=findTbl(doc,/^Name Role \/ position Site Safe/);
+  if(!t)return false;
+  /* fifteen columns of dates do not fit portrait, so the matrix gets a
+     landscape section and is fitted to that */
+  let avail=0;
+  if(typeof landscapeMatrix==='function')avail=landscapeMatrix(doc);
+  /* 880 twips is "26.05.27" at the matrix font plus its cell margins */
+  return fitTable(doc,t,avail,avail?880:0);
+}
+
+/* The revision of this job's plan: on the cover, and as a line in the B22
+   amendment table when it is not the first issue. */
+function fillRevision(doc,r){
+  const rev=String(r.rev||'').trim();
+  if(!rev)return '';
+  const label='Rev '+rev+'  ·  '+r.date;
+  let out=[];
+  const cover=findTblByRow(doc,/^PROJECT DETAILS/)||findTblByRow(doc,/^Revision and date issued/);
+  const row=rowAnywhere(doc,/^Revision and date issued/);
+  if(row){
+    const tc=kidsOf(row,'tc')[1];
+    if(tc){setCell(tc,label);out.push('cover marked '+label);}
+  }
+  const first=/^0*$/.test(rev)||/first issue/i.test(rev);
+  if(!first&&r.reason){
+    const t=findTbl(doc,/^Date Change made and reason Approved by/);
+    if(t){
+      const rows=kidsOf(t,'tr');
+      for(let i=1;i<rows.length;i++){
+        const cs=kidsOf(rows[i],'tc');
+        if(!cs.length||norm(txt(cs[0])))continue;
+        setCell(cs[0],r.date);
+        if(cs[1])setCell(cs[1],'Rev '+rev+' — '+r.reason);
+        if(cs[2])setCell(cs[2],r.by||'');
+        out.push('amendment logged at B22');
+        break;
+      }
+    }
+  }
+  return out.join(', ');
+}
+
+/* B16 clearance record and the A4/A6 assessor rows, from the licence register */
+function fillAssessor(doc,a){
+  if(!a||!a.name)return 0;
+  let n=0;
+  const contact=[a.name,a.ph,a.em].filter(Boolean).join('  ·  ');
+  const put=(rx,val)=>{if(val&&putRow(doc,rx,val,true))n++;};
+  put(/^Clearance carried out by/,a.co||a.name);
+  put(/^LAA licence number/,a.lic);
+  put(/^Assessor name and contact/,contact);
+  put(/^Licensed Asbestos Assessor \(LAA\)/,a.co||a.name);
+  put(/^Assessor name and contact details/,contact);
+  if(a.expiry)put(/^Assessor licence expiry/,a.expiry);
+  return n;
+}
+
+/* ===================================================================
+   Nobody should have to tidy page breaks by hand after a build. Word
+   keeps a heading with the text under it only when the paragraph says
+   so, and a short table row splits across a page unless it is told not
+   to — a signature line with the name on one page and the box on the
+   next. Both are set here, after every section has been added or cut.
+   =================================================================== */
+function keepTogether(doc){
+  let heads=0,rows=0;
+  const ins=(parent,name,after)=>{
+    const e=doc.createElementNS(nsW,'w:'+name);
+    let at=null;
+    after.forEach(n=>{ if(at)return; const k=kidsOf(parent,n)[0]; if(k)at=k; });
+    if(at)parent.insertBefore(e,at); else parent.appendChild(e);
+    return e;
+  };
+  Array.from(doc.getElementsByTagNameNS(nsW,'p')).forEach(p=>{
+    const pPr=kidsOf(p,'pPr')[0];
+    if(!pPr)return;
+    const st=kidsOf(pPr,'pStyle')[0];
+    const name=st?(st.getAttributeNS(nsW,'val')||''):'';
+    if(!/^Heading[1-6]$/.test(name))return;
+    if(kidsOf(pPr,'sectPr').length)return;        /* a section break ends a page anyway */
+    if(!kidsOf(pPr,'keepNext').length){
+      /* keepNext sits early in pPr, after pStyle and the numbering */
+      ins(pPr,'keepNext',['keepLines','pageBreakBefore','framePr','widowControl',
+                          'numPr','pBdr','shd','tabs','spacing','ind','jc','rPr','sectPr']);
+      heads++;
+    }
+    if(!kidsOf(pPr,'keepLines').length){
+      ins(pPr,'keepLines',['pageBreakBefore','framePr','widowControl','numPr','pBdr',
+                           'shd','tabs','spacing','ind','jc','rPr','sectPr']);
+    }
+  });
+  /* short rows only: a tall row forced whole onto the next page leaves a
+     worse hole than the split it avoids */
+  Array.from(doc.getElementsByTagNameNS(nsW,'tr')).forEach(tr=>{
+    let chars=0;
+    Array.from(tr.getElementsByTagNameNS(nsW,'t')).forEach(t=>{chars+=(t.textContent||'').length;});
+    if(chars>220)return;
+    let pr=kidsOf(tr,'trPr')[0];
+    if(!pr){
+      pr=doc.createElementNS(nsW,'w:trPr');
+      tr.insertBefore(pr,tr.firstChild);
+    }
+    if(kidsOf(pr,'cantSplit').length)return;
+    /* cantSplit comes first in trPr */
+    const e=doc.createElementNS(nsW,'w:cantSplit');
+    pr.insertBefore(e,pr.firstChild);
+    rows++;
+  });
+  return {heads:heads,rows:rows};
+}
+
+</script>
+<script>
+/* ===================================================================
+   The Class B pass.
+
+   A Class B job was coming out carrying Class A content — enclosure
+   construction, full decon, smoke tests, NPU failure, enclosure breach
+   response. The class and enclosure answers the PM already gives now
+   switch those sections on and off, so nothing has to be deleted by hand.
+
+   Everything here works on the built document, by text marker rather
+   than by position, so the template can be re-laid-out without breaking
+   it. Nothing is removed unless the answer says so.
+   =================================================================== */
+
+const NSW_CB = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+function cbBody(doc){ return doc.getElementsByTagNameNS(NSW_CB,'body')[0]; }
+function cbBlocks(doc){
+  const b=cbBody(doc);
+  if(!b)return [];
+  return Array.from(b.childNodes).filter(n=>n.nodeType===1&&(n.localName==='p'||n.localName==='tbl'));
+}
+/* paragraph by paragraph, so the cells of a header row read as words with
+   spaces between them rather than running together */
+function cbText(n){
+  const ps=Array.from(n.getElementsByTagNameNS(NSW_CB,'p'));
+  const parts=(ps.length?ps:[n]).map(p=>{
+    let s='';
+    for(const t of Array.from(p.getElementsByTagNameNS(NSW_CB,'t')))s+=t.textContent;
+    return s.trim();
+  }).filter(Boolean);
+  return parts.join(' ').replace(/\s+/g,' ').trim();
+}
+function cbStyle(p){
+  const pr=Array.from(p.childNodes).find(n=>n.nodeType===1&&n.localName==='pPr');
+  if(!pr)return '';
+  const st=Array.from(pr.childNodes).find(n=>n.nodeType===1&&n.localName==='pStyle');
+  return st?(st.getAttributeNS(NSW_CB,'val')||st.getAttribute('w:val')||''):'';
+}
+/* the blocks of one lettered section, heading excluded */
+function cbSection(doc,rx){
+  const ks=cbBlocks(doc);
+  let from=-1;
+  for(let i=0;i<ks.length;i++){
+    const k=ks[i];
+    if(k.localName!=='p')continue;
+    const st=cbStyle(k);
+    if(!/^Heading[12]$/.test(st))continue;
+    const t=cbText(k);
+    if(from<0&&rx.test(t)){from=i+1;continue;}
+    if(from>=0)return {ks:ks,from:from,to:i,head:from-1};
+  }
+  return from<0?null:{ks:ks,from:from,to:ks.length,head:from-1};
+}
+function cbDrop(node){
+  if(node&&node.parentNode){node.parentNode.removeChild(node);return 1;}
+  return 0;
+}
+/* a plain paragraph, styled like the body text around it */
+function cbPara(doc,text,bold){
+  const p=doc.createElementNS(NSW_CB,'w:p');
+  const r=doc.createElementNS(NSW_CB,'w:r');
+  if(bold){
+    const rPr=doc.createElementNS(NSW_CB,'w:rPr');
+    rPr.appendChild(doc.createElementNS(NSW_CB,'w:b'));
+    r.appendChild(rPr);
+  }
+  const t=doc.createElementNS(NSW_CB,'w:t');
+  t.textContent=text;t.setAttribute('xml:space','preserve');
+  r.appendChild(t);p.appendChild(r);
+  return p;
+}
+/* copy a list paragraph's look so replacement bullets match the template */
+function cbBullet(doc,model,text){
+  const p=model.cloneNode(true);
+  const runs=Array.from(p.childNodes).filter(n=>n.nodeType===1&&n.localName==='r');
+  runs.slice(1).forEach(r=>p.removeChild(r));
+  const keep=runs[0];
+  if(!keep)return cbPara(doc,text);
+  Array.from(keep.getElementsByTagNameNS(NSW_CB,'t')).forEach((t,i)=>{
+    t.textContent=i?'':text;
+    if(!i)t.setAttribute('xml:space','preserve');
+  });
+  return p;
+}
+/* setCell only clears the first paragraph of a cell, which leaves the tail of a
+   two-paragraph cell behind. This clears the lot. */
+function cbSetCell(tc,text){
+  if(!tc)return 0;
+  const ps=Array.from(tc.childNodes).filter(n=>n.nodeType===1&&n.localName==='p');
+  if(!ps.length)return 0;
+  ps.slice(1).forEach(cbDrop);
+  if(typeof setCell==='function')return setCell(ps[0].parentNode===tc?tc:tc,text)?1:0;
+  return 0;
+}
+function cbFindTbl(sec,rx){
+  for(let i=sec.from;i<sec.to;i++){
+    const k=sec.ks[i];
+    if(k.localName==='tbl'&&rx.test(cbText(k)))return k;
+  }
+  return null;
+}
+function cbFindP(sec,rx){
+  for(let i=sec.from;i<sec.to;i++){
+    const k=sec.ks[i];
+    if(k.localName==='p'&&rx.test(cbText(k)))return k;
+  }
+  return null;
+}
+/* swap wording inside a block, keeping its runs */
+function cbSwap(node,pairs){
+  let n=0;
+  Array.from(node.getElementsByTagNameNS(NSW_CB,'p')).concat([node]).forEach(p=>{
+    const ts=Array.from(p.getElementsByTagNameNS(NSW_CB,'t'));
+    if(!ts.length)return;
+    const whole=ts.map(t=>t.textContent||'').join('');
+    let out=whole;
+    pairs.forEach(([rx,to])=>{out=out.replace(rx,to);});
+    if(out===whole)return;
+    ts[0].textContent=out;
+    ts[0].setAttribute('xml:space','preserve');
+    for(let i=1;i<ts.length;i++)ts[i].textContent='';
+    n++;
+  });
+  return n;
+}
+/* tick a word's box in a row, the way the review helpers do */
+function cbTickRow(doc,rx,word){
+  if(typeof rowAnywhere!=='function'||typeof tickChoice!=='function')return 0;
+  const r=rowAnywhere(doc,rx);
+  if(!r)return 0;
+  const cs=Array.from(r.childNodes).filter(n=>n.nodeType===1&&n.localName==='tc');
+  for(const c of cs){ if(tickChoice(c,word))return 1; }
+  return 0;
+}
+
+/* -------------------------------------------------------------------
+   B10 — decontamination.  The three-stage unit and the procedure for
+   leaving an enclosure only belong on a job that has one.
+   ------------------------------------------------------------------- */
+function cbB10(doc,ctx){
+  const sec=cbSection(doc,/^B10\b/);
+  if(!sec)return 0;
+  let n=0;
+  if(ctx.enclosure){
+    const p=cbFindP(sec,/^Class B\s*[—-]\s*as a minimum/i);
+    if(p)n+=cbDrop(p);
+  }else{
+    [/^Class A\s*[—-]\s*a three-stage/i,
+     /^Where the unit cannot be connected directly/i,
+     /^Water from the decontamination unit is captured/i,
+     /^Personnel decontamination procedure/i].forEach(rx=>{
+      const p=cbFindP(sec,rx);
+      if(p)n+=cbDrop(p);
+    });
+    const steps=cbFindTbl(sec,/^Step Activity Method/);
+    if(steps)n+=cbDrop(steps);
+    const never=cbFindTbl(sec,/remove your respirator inside the enclosure/i);
+    if(never)n+=cbDrop(never);
+  }
+  return n;
+}
+
+/* -------------------------------------------------------------------
+   B11 — with no enclosure the whole construction detail goes, replaced
+   by one line that says so.
+   ------------------------------------------------------------------- */
+function cbB11(doc,ctx){
+  if(ctx.enclosure)return 0;
+  const sec=cbSection(doc,/^B11\b/);
+  if(!sec)return 0;
+  let n=0,anchor=null;
+  const row=cbFindTbl(sec,/^Enclosure on this job/);
+  for(let i=sec.from;i<sec.to;i++){
+    const k=sec.ks[i];
+    if(k===row){anchor=k;continue;}
+    if(k.localName==='tbl'&&/^B11\b/.test(cbText(k)))continue;   /* the banner */
+    if(k.localName==='tbl'&&/^Applies to this job/.test(cbText(k)))continue;
+    if(k.localName==='tbl'||k.localName==='p'){
+      if(k.localName==='p'&&!cbText(k))continue;
+      n+=cbDrop(k);
+    }
+  }
+  /* the row lists all three options with boxes, so on a no-enclosure job it
+     still opens with "Class A — full enclosure". Leave only the answer. */
+  if(row&&typeof kidsOf==='function'&&typeof findRow==='function'){
+    const r=findRow(row,/^Enclosure on this job/);
+    const tc=r?kidsOf(r,'tc')[1]:null;
+    if(tc&&typeof setCell==='function')
+      setCell(tc,(ctx.cls||'Class B')+' — controlled area, no enclosure');
+  }
+  const line='No enclosure required — '+(ctx.cls||'Class B')
+    +', '+(ctx.methodWord||'controlled area')+'. Work is carried out inside a signed and barriered '
+    +'controlled area with the controls set out in B13 and B4.';
+  const p=cbPara(doc,line);
+  const at=anchor||sec.ks[sec.from];
+  if(at&&at.parentNode)at.parentNode.insertBefore(p,at.nextSibling);
+  return n+1;
+}
+
+/* -------------------------------------------------------------------
+   B15 — when no monitoring is planned, one line instead of a programme.
+   ------------------------------------------------------------------- */
+function cbB15(doc,ctx){
+  if(ctx.monitoring!==false)return 0;
+  const sec=cbSection(doc,/^B15\b/);
+  if(!sec)return 0;
+  let n=0,first=sec.ks[sec.from];
+  for(let i=sec.from;i<sec.to;i++)n+=cbDrop(sec.ks[i]);
+  const p=cbPara(doc,'Air monitoring is not required for this job. '
+    +'If the work changes so that monitoring becomes necessary, the Project Manager '
+    +'arranges it with the Licensed Asbestos Assessor and records the change at B22.');
+  const head=sec.ks[sec.head];
+  if(head&&head.parentNode)head.parentNode.insertBefore(p,head.nextSibling);
+  return n+1;
+}
+
+/* -------------------------------------------------------------------
+   B19 — nothing to dismantle when there was no enclosure.
+   ------------------------------------------------------------------- */
+const CB_B19=[
+  ['1','Stop and check','Removal complete and the area visually clear of debris and dust. The Asbestos Supervisor carries out a full visual inspection of the controlled area.'],
+  ['2','Waste out','All asbestos waste bagged, labelled and removed to the locked skip or vehicle. No waste left on site overnight unless secured.'],
+  ['3','Strip the controls','Barriers, signage, tape and protective sheeting removed as asbestos waste. Tools and plant decontaminated with an H-class vacuum and wet wipes before they leave.'],
+  ['4','Site handback','Area left clean and tidy. Access reinstated and the client or head contractor told the work is finished.']
+];
+function cbB19(doc,ctx){
+  if(ctx.enclosure)return 0;
+  const sec=cbSection(doc,/^B19\b/);
+  if(!sec)return 0;
+  const t=cbFindTbl(sec,/^Step Activity Method/);
+  if(!t||typeof kidsOf!=='function')return 0;
+  const rows=kidsOf(t,'tr');
+  if(rows.length<2)return 0;
+  const model=rows[1];
+  for(let i=rows.length-1;i>=1;i--)cbDrop(rows[i]);
+  CB_B19.forEach(r=>{
+    const nr=model.cloneNode(true);
+    const cs=kidsOf(nr,'tc');
+    if(cs[0])setCell(cs[0],r[0]);
+    if(cs[1])setCell(cs[1],r[1]);
+    if(cs[2])setCell(cs[2],r[2]);
+    t.appendChild(nr);
+  });
+  return CB_B19.length;
+}
+
+/* -------------------------------------------------------------------
+   B21 — the breach response. Every plan keeps one; which one depends on
+   whether there is an enclosure to breach.
+   ------------------------------------------------------------------- */
+const CB_B21=[
+  'Stop work. Everyone stops and stays where they are until the area is sorted out.',
+  'Wet down the released material and any debris. Do not sweep and do not use compressed air.',
+  'Keep people out of the affected area and widen the barrier if the spread calls for it.',
+  'Clean up with wet wipes and an H-class vacuum. Bag the waste and label it as asbestos waste.',
+  'Tell the Project Manager and record the release on Form D12.',
+  'The Project Manager decides whether an assessor’s inspection or a clearance is needed before the area is reopened.'
+];
+function cbB21(doc,ctx){
+  if(ctx.enclosure)return 0;
+  const sec=cbSection(doc,/^B21\b/);
+  if(!sec)return 0;
+  const bullets=[];
+  for(let i=sec.from;i<sec.to;i++){
+    const k=sec.ks[i];
+    if(k.localName==='p'&&/ListParagraph/i.test(cbStyle(k))&&cbText(k))bullets.push(k);
+  }
+  if(!bullets.length)return 0;
+  const model=bullets[0],at=bullets[0];
+  /* each new bullet goes in ahead of the old block, so they stay in order */
+  CB_B21.forEach(s=>{
+    const p=cbBullet(doc,model,s);
+    if(at.parentNode)at.parentNode.insertBefore(p,at);
+  });
+  bullets.forEach(cbDrop);
+  /* the heading callout mentions enclosure loss; make it fit a controlled area */
+  const call=cbFindTbl(sec,/containment breach/i);
+  if(call)cbSwap(call,[
+    [/any loss of enclosure integrity/i,'any uncontrolled release of asbestos from the controlled area'],
+    [/the enclosure/gi,'the controlled area']
+  ]);
+  return CB_B21.length;
+}
+
+/* -------------------------------------------------------------------
+   C6 — the emergency table. Rows that only make sense with an enclosure
+   come out, and the wrong form reference is corrected.
+   ------------------------------------------------------------------- */
+function cbC6(doc,ctx){
+  const sec=cbSection(doc,/^C6\b/);
+  if(!sec)return 0;
+  let n=0;
+  const t=cbFindTbl(sec,/^Emergency Procedure/);
+  if(t&&typeof kidsOf==='function'){
+    /* D7 is the smoke test record; an incident goes on D12 */
+    n+=cbSwap(t,[[/Form D7\b/g,'Form D12']]);
+    if(!ctx.enclosure){
+      kidsOf(t,'tr').forEach(tr=>{
+        const cs=kidsOf(tr,'tc');
+        if(!cs.length)return;
+        const lab=cbText(cs[0]);
+        if(/^Emergency$/i.test(lab))return;
+        /* rows that only exist because there is an enclosure */
+        if(/NPU failure|enclosure breach|inside the enclosure/i.test(lab)){n+=cbDrop(tr);return;}
+        n+=cbSwap(tr,[[/outside the enclosure/gi,'outside the controlled area'],
+                      [/the enclosure/gi,'the controlled area']]);
+      });
+    }
+  }
+  if(!ctx.enclosure){
+    /* the site details table names the decontamination unit in three rows */
+    const det=cbFindTbl(sec,/Warning signal/);
+    if(det&&typeof kidsOf==='function'){
+      const rows={
+        'Emergency exit route from the enclosure':
+          ['Emergency exit route from the work area',
+           'Out of the controlled area by the shortest safe route, then to the assembly point.'],
+        'First aid kit location':[null,'Site vehicle'],
+        'Fire extinguisher location and type':[null,'Dry powder \u2014 site vehicle']
+      };
+      kidsOf(det,'tr').forEach(tr=>{
+        const cs=kidsOf(tr,'tc');
+        if(cs.length<2)return;
+        const lab=cbText(cs[0]);
+        Object.keys(rows).forEach(k=>{
+          if(lab.indexOf(k)!==0)return;
+          const [newLab,newVal]=rows[k];
+          if(newLab){cbSetCell(cs[0],newLab);n++;}
+          /* only rewrite a value that still names the decontamination unit */
+          if(newVal&&/decontamination unit|clean end/i.test(cbText(cs[1]))){
+            cbSetCell(cs[1],newVal);n++;
+          }
+        });
+      });
+    }
+    const life=cbFindTbl(sec,/Life safety comes first/);
+    if(life)n+=cbSwap(life,[[/evacuate the enclosure/gi,'leave the controlled area'],
+                            [/the enclosure/gi,'the controlled area']]);
+  }
+  return n;
+}
+
+/* -------------------------------------------------------------------
+   B1 site rules, B7 and anywhere else that names an enclosure or Form D9
+   ------------------------------------------------------------------- */
+const CB_WEEKLY='the weekly personal decontamination and RPE check';
+function cbWording(doc,ctx){
+  let n=0;
+  const all=cbBlocks(doc);
+  all.forEach(k=>{
+    /* D9 is now a weekly company form, not a per-shift job form */
+    n+=cbSwap(k,[
+      [/recorded on Form D9\b/gi,'recorded on '+CB_WEEKLY],
+      [/on Form D9\b/gi,'on '+CB_WEEKLY],
+      [/Form D9\b/g,CB_WEEKLY]
+    ]);
+  });
+  if(!ctx.enclosure){
+    /* the sections that describe how the job is run, not the ones that exist to
+       describe an enclosure (B11) or carry the drawing (B8) */
+    [/^B1\b/,/^B4\b/,/^B5\b/,/^B7\b/,/^B9\b/,/^B12\b/,/^B14\b/,/^B18\b/,/^B20\b/,
+     /^C1\b/,/^C2\b/,/^C7\b/].forEach(rx=>{
+      const sec=cbSection(doc,rx);
+      if(!sec)return;
+      for(let i=sec.from;i<sec.to;i++){
+        n+=cbSwap(sec.ks[i],[
+          [/No lone working inside an enclosure/gi,'No lone working inside the controlled area'],
+          [/the enclosure entry/gi,'the controlled area entry'],
+          [/outside the enclosure/gi,'outside the controlled area'],
+          [/inside the enclosure/gi,'inside the controlled area'],
+          [/within the enclosure/gi,'within the controlled area'],
+          [/an enclosure/gi,'a controlled area'],
+          [/the enclosure/gi,'the controlled area']
+        ]);
+      }
+    });
+  }
+  return n;
+}
+
+/* -------------------------------------------------------------------
+   C5 — environmental controls and consents, left out when not required
+   ------------------------------------------------------------------- */
+function cbC5(doc,ctx){
+  if(ctx.consents!==false)return 0;
+  const sec=cbSection(doc,/^C5\b/);
+  if(!sec)return 0;
+  let n=0;
+  for(let i=sec.from;i<sec.to;i++)n+=cbDrop(sec.ks[i]);
+  const p=cbPara(doc,'No resource consent, building consent, demolition notification, traffic '
+    +'management plan or environmental management plan is required for this job. '
+    +'Waste, water and noise are controlled as set out in B12, B18 and B1.');
+  const head=sec.ks[sec.head];
+  if(head&&head.parentNode)head.parentNode.insertBefore(p,head.nextSibling);
+  return n+1;
+}
+
+/* -------------------------------------------------------------------
+   B13 — the method header carries a CLASS A / CLASS B pair of boxes
+   ------------------------------------------------------------------- */
+function cbB13Class(doc,ctx){
+  if(!ctx.cls||ctx.cls==='Non-asbestos')return 0;
+  const sec=cbSection(doc,/^B13\b/);
+  if(!sec)return 0;
+  let n=0;
+  for(let i=sec.from;i<sec.to;i++){
+    const k=sec.ks[i];
+    if(k.localName!=='tbl')continue;
+    if(!/CLASS A/i.test(cbText(k)))continue;
+    if(typeof kidsOf==='function'&&typeof tickChoice==='function'){
+      kidsOf(k,'tr').forEach(tr=>{
+        kidsOf(tr,'tc').forEach(c=>{
+          if(/CLASS A/i.test(cbText(c))&&tickChoice(c,ctx.cls))n++;
+        });
+      });
+    }
+    if(n)break;
+  }
+  return n;
+}
+
+/* -------------------------------------------------------------------
+   B13 — the environmental clean tells the crew to let the enclosure settle
+   with the NPUs running. Without an enclosure that is nonsense.
+   ------------------------------------------------------------------- */
+function cbB13Clean(doc,ctx){
+  if(ctx.enclosure)return 0;
+  const sec=cbSection(doc,/^B13\b/);
+  if(!sec||typeof kidsOf!=='function')return 0;
+  let n=0;
+  for(let i=sec.from;i<sec.to;i++){
+    const k=sec.ks[i];
+    if(k.localName!=='tbl')continue;
+    kidsOf(k,'tr').forEach(tr=>{
+      const cs=kidsOf(tr,'tc');
+      if(cs.length<2)return;
+      const whole=cbText(tr);
+      if(!/enclosure to settle|NPUs running|NPU/i.test(whole))return;
+      const last=cs[cs.length-1];
+      if(/settle/i.test(whole)){
+        cbSetCell(last,'Allow the dust to settle for at least 15 minutes with the controlled '
+          +'area closed and signed, before the final check.');
+        n++;
+      }else{
+        n+=cbSwap(tr,[[/with the NPUs running[^.]*\./gi,'with the area left undisturbed.'],
+                      [/the enclosure/gi,'the controlled area']]);
+      }
+    });
+  }
+  /* the prohibitions list names an enclosure too */
+  for(let i=sec.from;i<sec.to;i++)
+    n+=cbSwap(sec.ks[i],[[/Lone working inside an enclosure/gi,'Lone working inside the controlled area']]);
+  return n;
+}
+
+/* ------------------------------------------------------------------- */
+function classPass(doc,ctx){
+  const log=[];
+  const add=(n,what)=>{ if(n)log.push(what); };
+  add(cbB13Class(doc,ctx),'B13 method header ticked '+ctx.cls);
+  add(cbB13Clean(doc,ctx),'B13 environmental clean adjusted for a job with no enclosure');
+  add(cbB10(doc,ctx),ctx.enclosure?'B10 left with the enclosure decontamination only'
+                                  :'B10 left with the Class B decontamination only');
+  add(cbB11(doc,ctx),'B11 reduced to one line — no enclosure on this job');
+  add(cbB15(doc,ctx),'B15 reduced to one line — no air monitoring planned');
+  add(cbB19(doc,ctx),'B19 rewritten for a job with no enclosure');
+  add(cbB21(doc,ctx),'B21 switched to the controlled-area breach response');
+  add(cbC6(doc,ctx),'C6 emergency table adjusted (NPU rows out, Form D12 reference fixed)');
+  add(cbC5(doc,ctx),'C5 reduced to one line — no consents required');
+  add(cbWording(doc,ctx),'enclosure wording and the weekly decon/RPE check applied');
+  return log;
+}
+
+/* ===================================================================
+   PART D — the site forms pack.
+
+   The pack used to carry all fourteen forms whatever the job was. Now
+   only the forms that apply go in, and the forms register lists those.
+   =================================================================== */
+const CB_FORMS=[
+  {id:'D1', t:'Worker ARCP and SSSP acknowledgement', def:'on'},
+  {id:'D2', t:'Job start checklist',                  def:'on'},
+  {id:'D3', t:'Site personnel register',              def:'off', why:'D1 already records who was on the job'},
+  {id:'D4', t:'Site induction record',                def:'main', why:'on a TechClean-controlled site; off as a subcontractor'},
+  {id:'D5', t:'Daily pre-start and toolbox record',   def:'on'},
+  {id:'D6', t:'Asbestos removal quality control',     def:'on'},
+  {id:'D7', t:'Enclosure smoke test record',          def:'encl', why:'only where there is an enclosure'},
+  {id:'D8', t:'Weekly site inspection',               def:'long', why:'only on a job running longer than three days'},
+  {id:'D9', t:'End of shift decon and RPE check',     def:'never',why:'replaced by the weekly personal decon and RPE check'},
+  {id:'D10',t:'Waste movement and disposal record',   def:'on'},
+  {id:'D11',t:'Inventory sign out sheet',             def:'on'},
+  {id:'D12',t:'Incident, near miss and exposure report',def:'on'},
+  {id:'D13',t:'Site sign in / out register',          def:'on'},
+  {id:'D14',t:'Visitor entry record',                 def:'on'}
+];
+function cbFormDefault(f,ctx){
+  switch(f.def){
+    case 'on':    return true;
+    case 'off':   return false;
+    case 'never': return false;
+    case 'encl':  return !!ctx.enclosure;
+    case 'main':  return ctx.mainContractor!==false;
+    case 'long':  return (ctx.days||0)>3;
+    default:      return true;
+  }
+}
+/* every block from one FORM Dn table up to the next, or to Part E */
+function cbFormBlocks(doc){
+  const ks=cbBlocks(doc);
+  const marks=[];
+  ks.forEach((k,i)=>{
+    if(k.localName!=='tbl')return;
+    const m=/^FORM (D\d+)\b/.exec(cbText(k));
+    if(m)marks.push({id:m[1],at:i});
+  });
+  if(!marks.length)return [];
+  let stop=ks.length;
+  for(let i=marks[marks.length-1].at+1;i<ks.length;i++){
+    const k=ks[i];
+    if(k.localName==='p'&&/^PART E\b/i.test(cbText(k))){stop=i;break;}
+  }
+  return marks.map((m,i)=>({
+    id:m.id,
+    nodes:ks.slice(m.at,(i+1<marks.length)?marks[i+1].at:stop)
+  }));
+}
+function formsPass(doc,ctx){
+  const want={};
+  CB_FORMS.forEach(f=>{
+    want[f.id]=(ctx.forms&&ctx.forms[f.id]!==undefined)?!!ctx.forms[f.id]:cbFormDefault(f,ctx);
+  });
+  const out=[],dropped=[];
+  cbFormBlocks(doc).forEach(blk=>{
+    if(want[blk.id])return;
+    blk.nodes.forEach(cbDrop);
+    dropped.push(blk.id);
+  });
+  /* the forms register lists what is actually in the pack */
+  const ks=cbBlocks(doc);
+  let reg=null;
+  for(const k of ks){
+    if(k.localName==='tbl'&&/^Form Title Completed by When/.test(cbText(k))){reg=k;break;}
+  }
+  if(reg&&typeof kidsOf==='function'){
+    kidsOf(reg,'tr').forEach(tr=>{
+      const cs=kidsOf(tr,'tc');
+      if(!cs.length)return;
+      const id=cbText(cs[0]).trim();
+      if(!/^D\d+$/.test(id))return;
+      if(!want[id])cbDrop(tr);
+    });
+  }
+  if(dropped.length)
+    out.push('Part D cut to the forms this job needs — '+dropped.join(', ')+' left out');
+  /* the declaration must not claim a weekly inspection that is not in the pack */
+  if(!want.D8&&typeof rowAnywhere==='function'){
+    const r=rowAnywhere(doc,/Weekly documented site inspections/i);
+    if(r&&typeof kidsOf==='function'){
+      /* the declaration runs Requirement | Yes | No | N/A, so N/A is the last box */
+      const cs=kidsOf(r,'tc');
+      cs.slice(1).forEach(c=>{ if(typeof clearBoxes==='function')clearBoxes(c); });
+      const na=cs[cs.length-1];
+      if(na&&typeof setCell==='function'){
+        setCell(na,'☒');
+        out.push('C8 weekly inspection declaration set to N/A — the job is under the D8 threshold');
+      }
+    }
+  }
+  return {log:out,want:want};
+}
+/* a cross-reference to a form that is not in the pack is worse than none */
+function cbFormRefCheck(doc,want){
+  const bad={};
+  cbBlocks(doc).forEach(k=>{
+    const t=cbText(k);
+    const m=t.match(/\bForm (D\d+)\b/g);
+    if(!m)return;
+    m.forEach(x=>{
+      const id=x.replace(/^Form /,'');
+      if(want[id]===false)bad[id]=(bad[id]||0)+1;
+    });
+  });
+  const ids=Object.keys(bad);
+  return ids.length
+    ? ['check the cross-references: the plan still points at '
+       +ids.map(i=>'Form '+i+' ('+bad[i]+'×)').join(', ')+', which is not in this pack']
+    : [];
+}
+
+/* ===================================================================
+   Two documents out of one build: the plan the PM issues, and the forms
+   pack the supervisor fills in on site.
+   =================================================================== */
+function cbPartDRange(doc){
+  const ks=cbBlocks(doc);
+  let from=-1,to=ks.length;
+  for(let i=0;i<ks.length;i++){
+    const k=ks[i];
+    if(k.localName!=='p')continue;
+    const t=cbText(k);
+    if(from<0&&/^PART D\b/i.test(t)){from=i;continue;}
+    if(from>=0&&/^PART E\b/i.test(t)){to=i;break;}
+  }
+  return from<0?null:{ks:ks,from:from,to:to};
+}
+/* everything the supervisor fills in on site: Part D, plus the clearance
+   record, which is completed after the job rather than at issue */
+function cbClearanceRecord(doc){
+  const ks=cbBlocks(doc);
+  const out=[];
+  for(let i=0;i<ks.length;i++){
+    const k=ks[i];
+    if(k.localName==='tbl'&&/^Clearance carried out by/.test(cbText(k))){
+      const before=ks[i-1];
+      if(before&&before.localName==='p'&&/^Clearance record/i.test(cbText(before)))out.push(before);
+      out.push(k);
+      const after=ks[i+1];
+      if(after&&after.localName==='p'&&/fill in automatically from Section A6/i.test(cbText(after)))out.push(after);
+      break;
+    }
+  }
+  return out;
+}
+/* the plan keeps everything but Part D */
+function splitBody(doc){
+  const r=cbPartDRange(doc);
+  if(!r)return 0;
+  let n=0;
+  for(let i=r.from;i<r.to;i++)n+=cbDrop(r.ks[i]);
+  const head=r.ks[r.from];
+  return n;
+}
+/* The clearance record is completed after the job, so from Rev 1.7 the plan
+   carries only the assessor's details and the fields to fill in live in the
+   pack. Add them if the template no longer has them. */
+const CB_CLEARANCE=['Clearance certificate number',
+                    'Date clearance certificate issued',
+                    'Certificate provided to client / head contractor on'];
+function cbAddClearanceFields(doc,nodes){
+  const t=nodes.filter(n=>n.localName==='tbl')
+               .find(n=>/^Clearance carried out by/.test(cbText(n)));
+  if(!t||typeof kidsOf!=='function')return 0;
+  const rows=kidsOf(t,'tr');
+  if(!rows.length)return 0;
+  const have=rows.map(r=>cbText(kidsOf(r,'tc')[0]||r));
+  const model=rows[rows.length-1];
+  let n=0;
+  CB_CLEARANCE.forEach(lab=>{
+    if(have.some(h=>h.indexOf(lab.split(' / ')[0])===0))return;
+    const nr=model.cloneNode(true);
+    const cs=kidsOf(nr,'tc');
+    if(cs[0])cbSetCell(cs[0],lab);
+    for(let i=1;i<cs.length;i++)cbSetCell(cs[i],'');
+    t.appendChild(nr);n++;
+  });
+  return n;
+}
+/* the pack keeps the cover, Part D and the clearance record */
+function buildPack(doc,job){
+  const body=cbBody(doc);
+  if(!body)return 0;
+  const r=cbPartDRange(doc);
+  if(!r)return 0;
+  const keep=new Set(r.ks.slice(r.from,r.to));
+  const clear=cbClearanceRecord(doc);
+  clear.forEach(n=>keep.add(n));
+  cbAddClearanceFields(doc,clear);
+  let n=0;
+  /* everything at body level, not just paragraphs and tables: the contents sits
+     inside an sdt and would otherwise survive */
+  Array.from(body.childNodes).forEach(k=>{
+    if(k.nodeType!==1)return;
+    if(k.localName==='sectPr')return;
+    if(keep.has(k))return;
+    n+=cbDrop(k);
+  });
+  /* belt and braces for a contents field written as a plain paragraph */
+  cbBlocks(doc).forEach(k=>{
+    const t=cbText(k);
+    const instr=Array.from(k.getElementsByTagNameNS(NSW_CB,'instrText'))
+      .map(x=>x.textContent).join(' ');
+    const simple=Array.from(k.getElementsByTagNameNS(NSW_CB,'fldSimple'))
+      .map(x=>x.getAttributeNS(NSW_CB,'instr')||'').join(' ');
+    if(/PAGEREF/.test(t)||/\bTOC\b|PAGEREF/.test(instr+' '+simple))n+=cbDrop(k);
+  });
+  /* a cover so the pack is not a loose bundle of forms */
+  const first=cbBlocks(doc)[0];
+  const lines=[
+    ['TechClean Limited — site forms pack',1],
+    [(job.jobNumber||'')+(job.siteAddress?('  ·  '+job.siteAddress):''),0],
+    [(job.client?('Client: '+job.client+'   '):'')+(job.branch?('Branch: '+job.branch):''),0],
+    ['Completed on site by the Asbestos Supervisor and filed with the job. '
+     +'This pack holds only the forms this job needs; it goes with the ARCP and SSSP, not instead of it.',0]
+  ];
+  lines.forEach(([t,b])=>{
+    if(!t)return;
+    const p=cbPara(doc,t,!!b);
+    if(first&&first.parentNode)first.parentNode.insertBefore(p,first);
+    else body.appendChild(p);
+    n++;
+  });
+  return n;
+}
+
+/* ===================================================================
+   The contents is a Word field holding a cached result. Word refreshes
+   it when the file opens, but a PDF made without opening it — a cloud
+   preview, a converter — shows whatever the template last cached, and
+   that now lists sections this plan does not have. Drop the entries for
+   headings that are no longer here; Word fixes the page numbers.
+   =================================================================== */
+function cbTocEntryText(p){
+  /* the entry reads "B15 — Air monitoring programme<tab>24" */
+  const t=cbText(p);
+  return t.replace(/[\s.…]*\d+\s*$/,'').replace(/\.{2,}/g,'').trim();
+}
+function pruneContents(doc){
+  const body=cbBody(doc);
+  if(!body)return 0;
+  /* every heading still in the document */
+  const heads=new Set();
+  cbBlocks(doc).forEach(k=>{
+    if(k.localName!=='p')return;
+    if(!/^Heading[1-3]$/.test(cbStyle(k)))return;
+    const t=cbText(k);
+    if(t)heads.add(t.replace(/\s+/g,' ').trim().toLowerCase());
+  });
+  if(!heads.size)return 0;
+  let n=0;
+  const walk=node=>{
+    Array.from(node.childNodes).forEach(k=>{
+      if(k.nodeType!==1)return;
+      if(k.localName==='p'&&/^TOC\d$/.test(cbStyle(k))){
+        const t=cbTocEntryText(k).replace(/\s+/g,' ').trim().toLowerCase();
+        if(t&&!heads.has(t)){ if(cbDrop(k))n++; }
+        return;
+      }
+      if(k.localName==='sdt'||k.localName==='sdtContent')walk(k);
+    });
+  };
+  walk(body);
+  return n;
+}
+
+/* ===================================================================
+   The B6 matrix has fifteen columns. Squeezed onto portrait A4 the
+   dates wrap — "26.05" over ".27" — so the matrix gets a landscape
+   section of its own and is fitted to that width instead.
+   =================================================================== */
+function cbSectPr(doc){
+  const body=cbBody(doc);
+  if(!body)return null;
+  const all=Array.from(body.getElementsByTagNameNS(NSW_CB,'sectPr'));
+  return all.length?all[all.length-1]:null;
+}
+function cbLandscapeSect(doc,model){
+  const sp=model.cloneNode(true);
+  const kids=n=>Array.from(sp.childNodes).filter(x=>x.nodeType===1&&x.localName===n);
+  const sz=kids('pgSz')[0];
+  if(!sz)return null;
+  const w=parseInt(sz.getAttributeNS(NSW_CB,'w')||'0',10);
+  const h=parseInt(sz.getAttributeNS(NSW_CB,'h')||'0',10);
+  if(!w||!h)return null;
+  sz.setAttributeNS(NSW_CB,'w:w',String(h));
+  sz.setAttributeNS(NSW_CB,'w:h',String(w));
+  sz.setAttributeNS(NSW_CB,'w:orient','landscape');
+  /* a landscape page can take narrower side margins */
+  const mar=kids('pgMar')[0];
+  if(mar){
+    mar.setAttributeNS(NSW_CB,'w:left','850');
+    mar.setAttributeNS(NSW_CB,'w:right','850');
+  }
+  return sp;
+}
+function cbSectWidth(sp){
+  const kid=n=>Array.from(sp.childNodes).find(x=>x.nodeType===1&&x.localName===n);
+  const sz=kid('pgSz'),mar=kid('pgMar');
+  if(!sz)return 0;
+  const w=parseInt(sz.getAttributeNS(NSW_CB,'w')||'0',10);
+  if(!w)return 0;
+  if(!mar)return w;
+  return w-parseInt(mar.getAttributeNS(NSW_CB,'left')||'0',10)
+          -parseInt(mar.getAttributeNS(NSW_CB,'right')||'0',10);
+}
+function cbSectParagraph(doc,sectPr){
+  const p=doc.createElementNS(NSW_CB,'w:p');
+  const pPr=doc.createElementNS(NSW_CB,'w:pPr');
+  pPr.appendChild(sectPr);
+  p.appendChild(pPr);
+  return p;
+}
+/* put the matrix on its own landscape page and return the width it may use */
+function landscapeMatrix(doc){
+  const body=cbBody(doc);
+  const model=cbSectPr(doc);
+  if(!body||!model)return 0;
+  const ks=cbBlocks(doc);
+  let tbl=null,at=-1;
+  for(let i=0;i<ks.length;i++){
+    const k=ks[i];
+    if(k.localName==='tbl'&&/^Name Role \/ position Site Safe/.test(cbText(k))){tbl=k;at=i;break;}
+  }
+  if(!tbl)return 0;
+  /* the paragraph the section will end on: reuse the empty one the template
+     leaves under the table, so the break adds no page of its own */
+  let tail=null;
+  for(let i=at+1;i<ks.length;i++){
+    const k=ks[i];
+    if(k.localName!=='p')break;
+    if(cbText(k).trim())break;
+    tail=k;break;
+  }
+  /* already done on this document: give back the width it set, so a second
+     fit does not pull the matrix back to the portrait page */
+  if(tail){
+    const had=tail.getElementsByTagNameNS(NSW_CB,'sectPr')[0];
+    if(had)return cbSectWidth(had);
+  }
+  const land=cbLandscapeSect(doc,model);
+  if(!land)return 0;
+  /* the section before the matrix stays as it was ... */
+  const before=cbSectParagraph(doc,model.cloneNode(true));
+  body.insertBefore(before,ks[at]);
+  /* walk back over the matrix's own heading and intro so they travel with it */
+  let first=before;
+  for(let i=at-1;i>=0;i--){
+    const k=ks[i];
+    const t=cbText(k);
+    if(k.localName==='p'&&/^B6\b/.test(t)){ body.insertBefore(before,k); break; }
+    if(k.localName==='p'&&/^B[0-9]+\b/.test(t)&&!/^B6\b/.test(t))break;
+  }
+  /* ... and the matrix section closes right after the table */
+  if(tail){
+    let pPr=Array.from(tail.childNodes).find(x=>x.nodeType===1&&x.localName==='pPr');
+    if(!pPr){ pPr=doc.createElementNS(NSW_CB,'w:pPr'); tail.insertBefore(pPr,tail.firstChild); }
+    pPr.appendChild(land);
+  }else{
+    const after=cbSectParagraph(doc,land);
+    if(tbl.nextSibling)body.insertBefore(after,tbl.nextSibling);
+    else body.appendChild(after);
+  }
+  const sz=Array.from(land.childNodes).find(x=>x.nodeType===1&&x.localName==='pgSz');
+  const mar=Array.from(land.childNodes).find(x=>x.nodeType===1&&x.localName==='pgMar');
+  if(!sz||!mar)return 0;
+  return cbSectWidth(land);
+}
+
 </script>
 <script>
 const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -2718,7 +4903,7 @@ function flagsFor(name){
 }
 
 // ================= file loading =================
-let ZIPA=null,NAMEA='',REVA='',STORE='';
+let ZIPA=null,NAMEA='',REVA='',STORE='',TRIALA=false;
 let LIB=null,NAMEL='',REVL='',METHODS=[];
 
 el('branch').innerHTML='<option value=""></option>'+BRANCHES.map(b=>'<option>'+b+'</option>').join('');
@@ -2759,7 +4944,17 @@ async function loadARCP(file){
     }
     const rev=(/Rev\s*(\d+\.\d+(?:\s*DRAFT)?)/.exec(doc)||[])[1]||'not found';
     ZIPA=zip;NAMEA=file.name;REVA=rev;STORE=sp;
-    addFact(facts,'Revision',rev,rev==='not found'||/DRAFT/.test(rev));
+    /* a plan built on the trial copy must never go out as an issued document */
+    let trial=/TRIAL\s*[\u2014-]\s*NOT FOR ISSUE/i.test(doc)||/TRIAL/i.test(file.name);
+    if(!trial){
+      for(const p2 of Object.keys(zip.files)){
+        if(!/^word\/header\d+\.xml$/.test(p2))continue;
+        if(/TRIAL/i.test(await zip.file(p2).async('string'))){trial=true;break;}
+      }
+    }
+    TRIALA=trial;
+    addFact(facts,'Revision',trial?(rev+' — TRIAL, not for issue'):rev,
+            trial||rev==='not found'||/DRAFT/.test(rev));
     addFact(facts,'Auto-fill cells',bound,bound<50);
     addFact(facts,'Store',sp.replace('customXml/',''),false);
     addFact(facts,'Notes',(doc.match(/DELETE THIS NOTE/g)||[]).length,false);
@@ -2898,7 +5093,12 @@ function addMethodRow(){
   sel.addEventListener('change',()=>{updateVariants(row);deriveClass();applyDefaults();refresh();});
   const rm=document.createElement('button');rm.className='rm';rm.type='button';rm.textContent='Remove';
   rm.addEventListener('click',()=>{row.remove();deriveClass();refresh();});
-  head.appendChild(sel);head.appendChild(rm);
+  /* which part of the job this SWMS covers, for the C3 register */
+  const ar=document.createElement('select');ar.className='marea';
+  ar.style.cssText='flex:0 0 200px;min-width:160px;width:auto';
+  ar.addEventListener('change',refresh);
+  head.appendChild(sel);head.appendChild(ar);head.appendChild(rm);
+  fillAreaSelect(ar);
   const v=document.createElement('div');v.className='vrow';
   row.appendChild(head);row.appendChild(v);
   el('methods').appendChild(row);
@@ -2916,22 +5116,42 @@ el('extraAdd').addEventListener('click',()=>{
 });
 el('extraName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();el('extraAdd').click();}});
 el('pickS').addEventListener('click',()=>el('fileS').click());
-el('fileS').addEventListener('change',async e=>{
-  const f=e.target.files[0];if(!f)return;
+async function loadBlankSwms(f){
+  if(!f)return;
   try{
     SWMSBLANK=await f.arrayBuffer();
     el('noteS').textContent=f.name+' loaded \u2014 a SWMS will be generated for each custom method';
   }catch(err){el('noteS').textContent='could not read that file';SWMSBLANK=null;}
   refresh();
-});
+}
+el('fileS').addEventListener('change',e=>loadBlankSwms(e.target.files[0]));
 el('addM').addEventListener('click',addMethodRow);
+/* the areas a SWMS can be tied to: the whole job, or one of the named stages */
+/* a stage can be picked before anyone has described it, so an unnamed stage
+   still offers "Stage 2" rather than nothing */
+function areaOptions(){
+  const n=+((el('nStages')||{}).value||1);
+  if(n<2)return ['Whole site'];
+  const named=Array.from(document.querySelectorAll('.stageIn')).map(i=>i.value.trim());
+  const out=['Whole site'];
+  for(let i=0;i<n;i++)out.push(named[i]?('Stage '+(i+1)+' — '+named[i]):('Stage '+(i+1)));
+  return out;
+}
+function fillAreaSelect(sel){
+  if(!sel)return;
+  const cur=sel.value,opts=areaOptions();
+  sel.innerHTML=opts.map(o=>'<option>'+esc(o)+'</option>').join('');
+  sel.value=opts.indexOf(cur)>=0?cur:opts[0];
+}
+function refreshAreaSelects(){document.querySelectorAll('select.marea,select.cArea').forEach(fillAreaSelect);}
 function chosenMethods(){
   const out=[];
   document.querySelectorAll('.mrow').forEach(r=>{
     const m=METHODS.find(x=>x.code===r.querySelector('select.msel').value);
     if(!m)return;
     const vs=r.querySelector('select.vsel');
-    out.push({m:m,vi:vs?+vs.value:0});
+    const ar=r.querySelector('select.marea');
+    out.push({m:m,vi:vs?+vs.value:0,area:ar?ar.value:''});
   });
   return out;
 }
@@ -2987,13 +5207,21 @@ function fillSupervisors(){
      person's class and phone. The training register is the fallback, so the
      lists still work before the template is loaded. */
   const fromReg=rx=>PEOPLE.filter(p=>(!b||p.b===b)&&rx.test(p.r||'')).map(p=>p.n).sort();
-  const put=(id,list,fallback,empty)=>{
+  /* lead = fixed options that sit above the names ("Not applicable"). They must
+     stay out of list/fallback: a non-empty list skips the register fallback, so
+     a lone "Not applicable" used to leave the select with no names at all. */
+  const put=(id,list,fallback,empty,lead,tail)=>{
     const sel=el(id),cur=sel.value;
     let use=list.filter(x=>!tag||x.indexOf('('+tag)>=0);
     if(!use.length)use=list;
     if(!use.length)use=fallback;
+    const head=lead||[];
+    const foot=tail||[];
     sel.innerHTML='<option value="">'+(use.length?'\u2014 select \u2014':empty)+'</option>'
-      +use.map(x=>'<option>'+x+'</option>').join('');
+      +head.map(x=>'<option>'+x+'</option>').join('')
+      +use.map(x=>'<option>'+x+'</option>').join('')
+      +foot.map(x=>'<option>'+x+'</option>').join('');
+    use=head.concat(use,foot);
     /* keep whoever was already chosen. The template's entries carry a phone and
        class, so match on the name rather than the whole string, and keep the
        name as its own option when the new list does not hold it. */
@@ -3010,25 +5238,96 @@ function fillSupervisors(){
     .map(p=>p.n).sort();
   put('supervisor',ROLES.sup,canSupervise,
       '\u2014 load the ARCP template, or pick a branch \u2014');
-  put('supervisor2',['Not applicable'].concat(ROLES.sup),['Not applicable'].concat(canSupervise),
-      '\u2014 not applicable \u2014');
-  put('preparedBy',ROLES.pm.concat(ROLES.bm),fromReg(/(project|branch) manager/i),
-      '\u2014 load the ARCP template, or pick a branch \u2014');
+  put('supervisor2',ROLES.sup,canSupervise,
+      '\u2014 not applicable \u2014',['Not applicable']);
+  /* PMs and branch managers are not on the training register and will not be,
+     so they come from the template's role table and the managers kept in
+     settings, never from the crew. */
+  const mgrs=managersFor(b);
+  const pmList=ROLES.pm.concat(ROLES.bm).concat(mgrs.filter(m=>
+    !ROLES.pm.concat(ROLES.bm).some(x=>bareName(x)===m)));
+  put('preparedBy',pmList,mgrs,
+      '\u2014 add your PMs and branch managers in settings \u2014',[],['Other \u2014 type a name\u2026']);
+  put('reviewedBy',pmList,mgrs,
+      '\u2014 add your PMs and branch managers in settings \u2014',[],['Other \u2014 type a name\u2026']);
 }
+/* the managers roster lives in this browser only; no names go into the file */
+const MGR_KEY='arcp_managers';
+function allManagers(){
+  try{return JSON.parse(localStorage.getItem(MGR_KEY)||'{}')||{};}catch(e){return {};}
+}
+function managersFor(branch){
+  const all=allManagers();
+  const mine=(all[branch]||[]).slice();
+  (all['All branches']||[]).forEach(n=>{if(mine.indexOf(n)<0)mine.push(n);});
+  return mine;
+}
+function saveManagers(branch,names){
+  const all=allManagers();
+  const list=String(names||'').split(/[,\n;]/).map(x=>x.trim()).filter(Boolean);
+  if(list.length)all[branch]=list;else delete all[branch];
+  try{localStorage.setItem(MGR_KEY,JSON.stringify(all));}catch(e){}
+  fillSupervisors();
+}
+function initManagers(){
+  const b=el('mgrBranch'),f=el('mgrNames'),btn=el('mgrSave');
+  if(!b||!f)return;
+  const show=()=>{f.value=(allManagers()[b.value]||[]).join(', ');};
+  b.addEventListener('change',show);
+  if(btn)btn.addEventListener('click',()=>{
+    saveManagers(b.value,f.value);
+    const n=el('mgrNote');
+    if(n)n.textContent='Saved for '+b.value+'. These names are kept in this browser only.';
+  });
+  show();
+}
+/* a name the schedule sent that is not on either list still has to land */
+function ensureOption(id,value){
+  const sel=el(id);
+  if(!sel||!value)return false;
+  const want=String(value).trim();
+  const bare=x=>String(x).split(' (')[0].split('  \u00b7  ')[0].trim().toLowerCase();
+  let hit=Array.from(sel.options).find(o=>o.value===want)
+        ||Array.from(sel.options).find(o=>bare(o.text)===bare(want));
+  if(!hit){
+    const o=document.createElement('option');
+    o.text=want;o.value=want;o.dataset.added='1';
+    sel.appendChild(o);hit=o;
+  }
+  sel.value=hit.value;
+  return true;
+}
+/* Everyone in the register who holds a current first aid ticket, grouped so the
+   picked crew come first. It does not wait for crew to be ticked: the first
+   aider is often named before the crew is settled. */
 function fillFirstAider(){
   const sel=el('firstAider');if(!sel)return;
-  const cur=sel.value,today=new Date();
-  const cand=crewForJob(el('branch').value).filter(p=>picked.has(p.n))
-    .filter(p=>{
-      const e=(p.e||{})['First aid'];
-      if(!e)return false;
-      const m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(e);
-      return m?new Date(+m[3],+m[2]-1,+m[1])>today:true;
-    }).map(p=>p.n).sort();
-  sel.innerHTML='<option value="">'+(cand.length?'\u2014 select \u2014':'\u2014 no picked crew holds a current first aid ticket \u2014')+'</option>'
-    +cand.map(n=>'<option>'+n+'</option>').join('');
-  if(cur&&cand.indexOf(cur)>=0)sel.value=cur;
-  else if(cand.length===1)sel.value=cand[0];   /* only one ticket holder: pick them */
+  const cur=sel.value,today=new Date(),b=el('branch').value;
+  const current=p=>{
+    const held=(p.v||{})['First aid'],exp=(p.e||{})['First aid']||held;
+    if(!held&&!exp)return false;
+    const m=/(\d{2})\.(\d{2})\.(\d{4})/.exec(String(exp));
+    return m?new Date(+m[3],+m[2]-1,+m[1])>today:true;
+  };
+  const job=crewForJob(b).filter(current);
+  const tick=job.filter(p=>picked.has(p.n)).map(p=>p.n).sort();
+  const rest=job.filter(p=>!picked.has(p.n)).map(p=>p.n).sort();
+  const away=PEOPLE.filter(p=>p.b!==b&&current(p)&&!job.some(x=>x.n===p.n))
+    .map(p=>({n:p.n,t:p.n+'  \u00b7  '+p.b}))
+    .sort((x,y)=>x.n.localeCompare(y.n));
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const opt=(val,txt)=>'<option value="'+esc(val)+'">'+esc(txt)+'</option>';
+  const grp=(label,html)=>'<optgroup label="'+esc(label)+'">'+html+'</optgroup>';
+  const any=tick.length||rest.length||away.length;
+  let html='<option value="">'
+    +(any?'\u2014 select \u2014':'\u2014 no current first aid ticket in the register \u2014')+'</option>';
+  if(tick.length)html+=grp('Picked for this job',tick.map(n=>opt(n,n)).join(''));
+  if(rest.length)html+=grp((b||'Register')+' \u2014 not picked',rest.map(n=>opt(n,n)).join(''));
+  if(away.length)html+=grp('Other branches',away.map(p=>opt(p.n,p.t)).join(''));
+  sel.innerHTML=html;
+  const all=tick.concat(rest,away.map(p=>p.n));
+  if(cur&&all.indexOf(cur)>=0)sel.value=cur;
+  else if(tick.length===1)sel.value=tick[0];   /* only one ticket holder on the job */
 }
 function addExtra(name,role){
   const n=String(name||'').trim();
@@ -3116,6 +5415,15 @@ function renderReview(){
     g.fields.forEach(f=>{
       const wrap=document.createElement('div');wrap.className='f';
       const lab=document.createElement('label');lab.setAttribute('for','R_'+f.id);lab.textContent=f.label;
+      const SRC={methods:'the methods picked in step 3',branchFacility:'the branch',
+                 siteAddress:'the site address',jobQty:'the quantity in step 2',
+                 jobExtent:'the location and extent in step 2'};
+      if(f.from&&SRC[f.from]){
+        const h=document.createElement('span');
+        h.style.cssText='font-weight:400;text-transform:none;letter-spacing:0';
+        h.textContent='  — filled from '+SRC[f.from]+'; edit only if A2 should read differently';
+        lab.appendChild(h);
+      }
       wrap.appendChild(lab);
       if(f.type==='checks'){
         const c=document.createElement('div');c.className='checks';c.id='R_'+f.id;
@@ -3146,22 +5454,7 @@ function renderReview(){
     });
     d.appendChild(inner);box.appendChild(d);
   });
-  // C4 rows
-  const subs=el('subs');
-  for(let i=0;i<6;i++){
-    const row=document.createElement('div');row.className='subrow';
-    row.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)';
-    (typeof SUB_COLS!=='undefined'?SUB_COLS:[]).forEach(c=>{
-      const w=document.createElement('div');
-      const lb=document.createElement('label');lb.textContent=c.t;lb.style.cssText='font-size:10px;letter-spacing:.05em';
-      let f;
-      if(c.free){f=document.createElement('input');f.placeholder=c.t.toLowerCase();}
-      else{f=document.createElement('select');f.innerHTML='<option value=""></option>';}
-      f.className='sub_'+c.k;
-      w.appendChild(lb);w.appendChild(f);row.appendChild(w);
-    });
-    subs.appendChild(row);
-  }
+  /* C4 rows are built from the products ticked in the register picker */
   applyDefaults();
 }
 /* L x W x H is a calculator: it fills the two bound fields the document
@@ -3196,15 +5489,26 @@ function refreshCrewSelects(){
 }
 function applyDefaults(){
   const v=values(),ms=chosenMethods();
-  const set=(id,val)=>{const e=el('R_'+id);if(e&&!e.dataset.touched&&val)e.value=val;};
+  const set=(id,val)=>{
+    const e=el('R_'+id);
+    if(e&&!e.dataset.touched&&val){e.value=val;e.classList.add('derived');}
+  };
   set('a2mat',ms.map(x=>x.m.title).join('; '));
+  /* quantity and location were answered in step 2; A2 asks for them again, so
+     they come through filled rather than being typed twice */
+  const jobQty=el('qtyAsb')?el('qtyAsb').value.trim():'';
+  const jobExt=el('locExtent')?el('locExtent').value.trim():'';
+  set('a2qty',jobQty);
+  set('a2ext',jobExt);
+  set('a2loc',jobExt.split(/\r?\n/)[0]||'');
   set('a6disp',FACILITY[v.branch]||'');
-  set('b18fac',FACILITY[v.branch]||'');
   set('c6111',v.siteAddress||'');
   set('a2notif',v.classOfWork==='Class A'?'Yes':'');
   set('b14np',v.classOfWork==='Class A'?'Required':'Not required');
 }
-document.addEventListener('input',e=>{if(e.target.id&&e.target.id.indexOf('R_')===0)e.target.dataset.touched='1';});
+document.addEventListener('input',e=>{
+  if(e.target.id&&e.target.id.indexOf('R_')===0){e.target.dataset.touched='1';e.target.classList.remove('derived');}
+});
 function readReview(){
   const R={};
   REVIEW.forEach(g=>g.fields.forEach(f=>{
@@ -3252,12 +5556,12 @@ function readSubs(){
 const ATTACH=[
  {id:'att_photo',  label:'Photograph of the building',        rx:'Insert a photograph of the building here', nth:1},
  {id:'att_notif',  label:'WorkSafe notification',             rx:'Paste the WorkSafe notification confirmation here', nth:1, sec:/^Appendix 1\b/},
- {id:'att_swms',   label:'SWMS',                              rx:'Attach the SWMS here', nth:1, sec:/^Appendix 3\b/},
+ {id:'att_swms',   label:'SWMS',                              rx:'Attach the SWMS here', nth:1, sec:/^Appendix 3\b/, many:1, reg:1},
  {id:'att_survey', label:'Asbestos survey report',            rx:'Attach the document here, or staple a hard copy to this page', nth:1, sec:/^Appendix 4\b/},
  {id:'att_tmp',    label:'Traffic management plan',           rx:'Attach the traffic management plan here', nth:1, sec:/^Optional A\b/},
- {id:'att_iso',    label:'Services isolation confirmations',  rx:'Attach the document here, or staple a hard copy to this page', nth:2, sec:/^Optional B\b/},
- {id:'att_sds',    label:'Safety data sheets',                rx:'Attach the document here, or staple a hard copy to this page', nth:3, sec:/^Optional C\b/},
- {id:'att_dop',    label:'DOP / filter test certificates',    rx:'Attach the certificates here', nth:1, sec:/^Optional D\b/},
+ {id:'att_iso',    label:'Services isolation confirmations',  rx:'Attach the document here, or staple a hard copy to this page', nth:2, sec:/^Optional B\b/, many:1},
+ {id:'att_sds',    label:'Safety data sheets',                rx:'Attach the document here, or staple a hard copy to this page', nth:3, sec:/^Optional C\b/, many:1},
+ {id:'att_dop',    label:'DOP / filter test certificates',    rx:'Attach the certificates here', nth:1, sec:/^Optional D\b/, many:1},
  {id:'att_rules',  label:'Client or principal site rules',    rx:'Attach the document here, or staple a hard copy to this page', nth:4, sec:/^Optional E\b/}
 ];
 let DRAW1=null,DRAW2=null,DRAW3=null;
@@ -3270,12 +5574,25 @@ function setupDrawings(){
   ATTACH.forEach(a=>{
     const row=document.createElement('div');row.className='att';
     const l=document.createElement('div');
-    l.innerHTML='<b>'+esc(a.label)+'</b><small>image or PDF</small>';
-    const f=document.createElement('input');f.type='file';f.id=a.id;f.accept='image/*,.pdf';
+    l.innerHTML='<b>'+esc(a.label)+'</b><small>'
+      +(a.many?'Word, PDF or images &mdash; pick as many as you need. A Word file goes in as real pages.'
+              :'image or PDF')+'</small>';
+    const f=document.createElement('input');f.type='file';f.id=a.id;
+    f.accept=a.many?'image/*,.pdf,.docx':'image/*,.pdf';
+    if(a.many)f.multiple=true;
     row.appendChild(l);row.appendChild(f);box.appendChild(row);
+    if(a.many){
+      const c=document.createElement('small');c.className='attcount';c.style.gridColumn='1/-1';
+      row.appendChild(c);
+      f.addEventListener('change',()=>{
+        const n=f.files.length;
+        c.textContent=n?n+' file'+(n>1?'s':'')+': '+Array.from(f.files).map(x=>x.name).join(', '):'';
+        if(typeof refresh==='function')refresh();
+      });
+    }
   });
 }
-async function fileToImages(file){
+async function fileToImages(file,maxPages){
   if(!file)return [];
   if(/^image\//.test(file.type)){
     const d=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(file);});
@@ -3286,7 +5603,7 @@ async function fileToImages(file){
     const buf=await file.arrayBuffer();
     const pdf=await pdfjsLib.getDocument({data:buf}).promise;
     const out=[];
-    for(let i=1;i<=Math.min(pdf.numPages,4);i++){
+    for(let i=1;i<=Math.min(pdf.numPages,maxPages||4);i++){
       const page=await pdf.getPage(i);
       const vp=page.getViewport({scale:1.6});
       const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
@@ -3312,10 +5629,11 @@ function refresh(){
   if(typeof customMethods==='function'){
     const cs=customMethods();
     cs.forEach((c,i)=>{
-      if(!c.steps.length)warn.push('Custom method '+(i+1)+' has no steps written.');
+      if(!c.steps.length&&!c.attach)warn.push('Custom method '+(i+1)+' has no steps written — or tick "the SWMS already exists" and attach it.');
       if(!c.title)warn.push('Custom method '+(i+1)+' has no title.');
     });
-    if(cs.length&&!SWMSBLANK)warn.push(cs.length+' custom method'+(cs.length>1?'s':'')+' entered but no blank SWMS loaded — no SWMS will be generated.');
+    const mk=cs.filter(c=>!c.attach).length;
+    if(mk&&!SWMSBLANK)warn.push(mk+' custom method'+(mk>1?'s':'')+' to be written but no blank SWMS loaded — load TC-SWMS-BLANK in step 1, or attach the SWMS instead.');
   }
   if(v.branch&&!PEOPLE.some(p=>p.b===v.branch))
     warn.push(v.branch+' has no one in the training register — the B6 matrix will come out blank and needs filling by hand.');
@@ -3325,6 +5643,10 @@ function refresh(){
   if(!el('supervisor').value)warn.push('No Asbestos Supervisor chosen — the nine sign-on rows will be left blank.');
   if(!el('encl').value)warn.push('Enclosure not answered — B11 and the B13 enclosure line will be left blank.');
   if(!el('qtyAsb').value.trim())warn.push('No estimated quantity of asbestos — A2 will be left blank.');
+  if(typeof expiredSds==='function')expiredSds().forEach(w=>warn.push(w));
+  if(typeof laaWarnings==='function')laaWarnings().forEach(w=>warn.push(w));
+  if(TRIALA)warn.push('This is the TRIAL template, not for issue \u2014 the plan will carry TRIAL in its header. '
+    +'Load the approved template before issuing anything.');
   if(+el('nStages').value>1&&!readStages().length)
     warn.push('More than one stage is set but no stage lines are filled in.');
   picked.forEach(n=>flagsFor(n).forEach(x=>warn.push(n+' — '+x.label)));
@@ -3489,9 +5811,30 @@ async function buildDocument(){
       log.push(units.length+' method'+(units.length>1?'s':'')+' written into B13: '+names.join(', '));
     }
     // C3
-    const all=chosen.map(c=>({code:c.m.code,title:c.m.title,type:'Material'}))
-      .concat(customs.map((c,n)=>({code:'TC-SWMS-'+(v.jobNumber||'____')+'-C'+(n+1),title:c.title,type:'Material'})))
-      .concat(tasks.map(t=>({code:t.code,title:t.title,type:'Task'})));
+    const issued=today.toLocaleDateString('en-NZ');
+    const libRev=(typeof REVL!=='undefined'&&REVL&&REVL!=='?')?('Rev '+REVL):'';
+    const all=chosen.map(c=>({code:c.m.code,title:c.m.title,type:'Material',
+                              area:c.area||'Whole site',rev:libRev,issued:issued}))
+      .concat(customs.map((c,n)=>({code:'TC-SWMS-'+(v.jobNumber||'____')+'-C'+(n+1),title:c.title,type:'Material',
+                              area:c.area||'Whole site',rev:'Rev 1.0',issued:issued})))
+      .concat(tasks.map(t=>({code:t.code,title:t.title,type:'Task',
+                              area:'Whole site',rev:libRev,issued:issued})));
+    /* a SWMS attached at Appendix 3 belongs in the register too */
+    (function(){
+      const f=el('att_swms');
+      if(!f||!f.files||!f.files.length)return;
+      Array.from(f.files).forEach(file=>{
+        const stem=file.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').trim();
+        if(!stem)return;
+        const m=/^((?:TC-)?(?:SWMS|METH)[-A-Z0-9.]*)\s*[-\u2014]?\s*(.*)$/i.exec(stem);
+        const code=m?m[1]:'';
+        const title=m&&m[2]?m[2]:stem;
+        if(all.some(x=>(x.code&&code&&x.code.toLowerCase()===code.toLowerCase())
+                     ||x.title.toLowerCase()===title.toLowerCase()))return;
+        all.push({code:code,title:title,type:'Material',area:'Whole site',rev:'',issued:issued,
+                  attached:true});
+      });
+    })();
     if(all.length){
       const kids=bodyKids(doc);let reg=null;
       for(const k of kids){
@@ -3507,9 +5850,17 @@ async function buildDocument(){
           const sdts=[];cs.forEach(c=>kidEls(c,'sdt').forEach(s=>sdts.push({c:c,s:s})));
           const byCell=i=>cs[i]?kidEls(cs[i],'sdt')[0]:null;
           const a=byCell(0),b=byCell(2),d2=byCell(3);
-          if(a)setSdtText(a,item.code+' — '+item.title);else setCellText(cs[0],item.code+' — '+item.title);
+          const label=item.code?(item.code+' — '+item.title):item.title;
+          if(a)setSdtText(a,label);else setCellText(cs[0],label);
           if(b)setSdtText(b,item.type);
-          if(d2)setSdtText(d2,item.type==='Material'?item.code:'—');
+          if(d2)setSdtText(d2,(item.type==='Material'&&item.code)?item.code:'—');
+          /* area or stage, revision and the date it was issued with this plan */
+          const put=(i,val)=>{
+            if(!cs[i]||!val)return;
+            const sdt=kidEls(cs[i],'sdt')[0];
+            if(sdt)setSdtText(sdt,val);else setCellText(cs[i],val);
+          };
+          put(1,item.area);put(4,item.rev);put(5,item.issued);
           r++;
         }
         log.push(all.length+' SWMS registered at C3');
@@ -3518,7 +5869,26 @@ async function buildDocument(){
 
     // 5 — everything reviewed in step 5
     if(typeof fillReview==='function'){
-      const done=fillReview(doc,readReview(),{cls:v.classOfWork});
+      /* A6 names come from the people chosen with the crew, not from a second
+         set of boxes in the review step */
+      const R=readReview();
+      if(!R.a6sup)R.a6sup=bareName(el('supervisor').value);
+      if(!R.a6sup2&&el('supervisor2').value)
+        R.a6sup2=el('supervisor2').value==='Not applicable'?'Not applicable':bareName(el('supervisor2').value);
+      /* answered once elsewhere in the form, written wherever the plan asks */
+      if(!R.c6aider)R.c6aider=el('firstAider').value;
+      if(!R.c8prep)R.c8prep=bareName(el('preparedBy').value);
+      if(!R.c8rev){
+        const picked=el('reviewedBy')?el('reviewedBy').value:'';
+        if(picked&&!/^Other /.test(picked))R.c8rev=bareName(picked);
+        else{
+          const bmHere=(ROLES.bm.filter(x=>x.indexOf('('+(TAG[v.branch]||''))>=0)[0])||'';
+          if(bmHere)R.c8rev=bareName(bmHere);
+        }
+      }
+      if(!R.b18fac)R.b18fac=R.a6disp||FACILITY[v.branch]||'';
+      if(!R.b18carrier)R.b18carrier=R.a6waste||'';
+      const done=fillReview(doc,R,{cls:v.classOfWork});
       if(done.length)log.push('filled: '+done.join(' · '));
       if(typeof fillCoverA1==='function'){
         const nz=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-NZ'):'';
@@ -3569,6 +5939,78 @@ async function buildDocument(){
         });
         if(gn)log.push(gn+' further template rows filled (A5, A6, B6, B11, B15, C4, C6)');
       }
+      if(typeof fillNotification==='function'){
+        const attached=(()=>{const f=el('att_notif');return !!(f&&f.files&&f.files.length);})();
+        const nn=fillNotification(doc,{
+          five:el('notifFive').value, reason:el('notifReason').value.trim(),
+          cls:el('notifClass').value, amended:el('notifAmend').value,
+          amendRef:el('notifAmendRef').value.trim(), attached:attached
+        });
+        if(nn)log.push(nn+' notification answer'+(nn>1?'s':'')+' recorded at A5'
+          +(attached?' (confirmation ticked as attached at Appendix 1)':''));
+      }
+      if(typeof fillRevision==='function'){
+        const rv=fillRevision(doc,{
+          rev:el('planRev').value.trim(),
+          reason:el('revReason').value.trim(),
+          date:today.toLocaleDateString('en-NZ'),
+          by:bareName(el('preparedBy').value),
+          sup:bareName(el('supervisor').value)
+        });
+        if(rv)log.push(rv);
+      }
+      if(typeof fillHazards==='function'&&typeof readHazards==='function'){
+        const hz=fillHazards(doc,readHazards());
+        if(hz)log.push(hz+' site-specific hazard'+(hz>1?'s':'')+' added to the hazard table');
+      }
+      /* the class and the enclosure answer switch the Class A content off */
+      if(typeof classPass==='function'){
+        const enc=(typeof ENCLOSURE!=='undefined')
+          ? (ENCLOSURE.find(o=>o.k===el('encl').value)||null) : null;
+        const ctx={
+          cls:v.classOfWork,
+          enclosure:!!(enc&&enc.applies==='Yes'),
+          methodWord:enc?enc.word:'',
+          monitoring:(el('monPlanned')?el('monPlanned').value:'yes')!=='no',
+          consents:(el('c5on')?el('c5on').value:'yes')!=='no'
+        };
+        classPass(doc,ctx).forEach(l=>log.push(l));
+        if(typeof formsPass==='function'){
+          ctx.mainContractor=(el('mainContractor')?el('mainContractor').value:'yes')!=='no';
+          ctx.days=jobDays();
+          ctx.forms=chosenForms();
+          const fr=formsPass(doc,ctx);
+          fr.log.forEach(l=>log.push(l));
+          if(typeof cbFormRefCheck==='function')
+            cbFormRefCheck(doc,fr.want).forEach(l=>log.push('\u26a0 '+l));
+        }
+      }
+      if(typeof trimB12==='function'){
+        const t12=trimB12(doc,v.classOfWork);
+        if(t12)log.push('B12 left with the '+v.classOfWork+' waste option only');
+      }
+      if(typeof trimClearance==='function'){
+        const tc2=trimClearance(doc,v.classOfWork);
+        if(tc2)log.push('B16 left with the '+v.classOfWork+' clearance method only');
+      }
+      if(typeof fillAssessor==='function'&&typeof findAssessor==='function'){
+        const sel=el('laaPick');
+        const a=sel?findAssessor(sel.value):null;
+        const an=a?fillAssessor(doc,a):0;
+        if(an)log.push(an+' assessor detail'+(an>1?'s':'')+' filled from the licence register');
+      }
+      if(typeof fillMonitoring==='function'){
+        const mn=fillMonitoring(doc,{
+          bg:el('monBg').value.trim(), base:el('monBase').value.trim(),
+          ctrlA:el('monCtrlA').value.trim(), ctrlB:el('monCtrlB').value.trim(),
+          exposure:el('monExp').value.trim(), clear:el('monClear').value.trim()
+        });
+        if(mn)log.push(mn+' monitoring location'+(mn>1?'s':'')+' written into the B15 programme');
+      }
+      if(typeof fillParties==='function'&&typeof a8Rows==='function'){
+        const pn=fillParties(doc,a8Rows());
+        if(pn)log.push(pn+' part'+(pn>1?'ies':'y')+' recorded at A8');
+      }
       const sn=fillSubstances(doc,readSubs());
       if(sn)log.push(sn+' substances listed at C4');
       const st=readStages();
@@ -3580,6 +6022,7 @@ async function buildDocument(){
         const list=crewForJob(v.branch).filter(p=>!only||picked.has(p.n));
         const n=fillMatrix(doc,list,v.branch,today.toLocaleDateString('en-NZ'));
         if(n)log.push(n+' people written into the B6 matrix ('+(only?'crew only':v.branch+' branch')+')');
+        if(typeof fitMatrix==='function'&&fitMatrix(doc))log.push('matrix set on a landscape page and fitted to it');
       }
     }
     // 6 — drawings and attachments
@@ -3591,7 +6034,24 @@ async function buildDocument(){
       for(const a of ATTACH){
         const f=el(a.id);
         if(!f||!f.files.length)continue;
-        const imgs=await fileToImages(f.files[0]);
+        /* a slot that takes several documents stacks them all into the one
+           appendix, each under its own heading so they do not run together */
+        const files=a.many?Array.from(f.files):[f.files[0]];
+        /* a Word file is put in as the document itself, so it reads and prints
+           like the real thing instead of a picture of it */
+        const docs=files.filter(x=>/\.docx$/i.test(x.name));
+        const pics=files.filter(x=>!/\.docx$/i.test(x.name));
+        if(docs.length&&typeof placeDocs==='function'){
+          const dn=await placeDocs(zip,doc,new RegExp('^'+a.rx.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),docs,c);
+          if(dn){c+=dn;filled.push(a.id);
+            log.push(dn+' Word document'+(dn>1?'s':'')+' attached in full at '+a.label);}
+        }
+        const imgs=[];
+        for(const file of pics){
+          const pages=await fileToImages(file,a.many?12:4);
+          pages.forEach((url,i)=>imgs.push(
+            (pics.length>1&&i===0)?{url:url,caption:file.name.replace(/\.[^.]+$/,'')}:url));
+        }
         if(!imgs.length)continue;
         const n=await placeImages(zip,doc,new RegExp('^'+a.rx.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')),imgs,16,c,a.nth);
         c+=n;pics+=n;if(n)filled.push(a.id);
@@ -3643,10 +6103,82 @@ async function buildDocument(){
     if(picked.size)log.push('crew: '+Array.from(picked).join(', '));
     log.push('built from '+NAMEA+' (Rev '+REVA+')'+(LIB?' and '+NAMEL+' (Rev '+REVL+')':'')+' on '+today.toLocaleDateString('en-NZ'));
 
-    const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+    /* headings stay with their text, short rows stay whole */
+    if(typeof keepTogether==='function'){
+      const kt=keepTogether(doc);
+      if(kt.heads||kt.rows)log.push('page breaks tidied — '+kt.heads+' headings kept with their text, '+kt.rows+' rows kept whole');
+    }
+    /* entries for sections this plan no longer has */
+    if(typeof pruneContents==='function'){
+      const pc=pruneContents(doc);
+      if(pc)log.push(pc+' contents entries removed for sections not in this plan');
+    }
+    /* The contents page is a field. Word leaves it showing whatever it said when
+       the template was last saved, so a plan that has had sections switched off
+       still lists them. Ask Word to refresh its fields when the file opens. */
+    try{
+      const sp='word/settings.xml';
+      if(zip.file(sp)){
+        let xs=await zip.file(sp).async('string');
+        if(xs.indexOf('updateFields')<0){
+          const tag='<w:updateFields w:val="true"/>';
+          /* settings.xml keeps a fixed element order: updateFields sits just
+             before hdrShapeDefaults / footnotePr / endnotePr / compat */
+          const before=['<w:hdrShapeDefaults','<w:footnotePr','<w:endnotePr','<w:compat',
+                        '<w:rsids','<w:themeFontLang','</w:settings>'];
+          let at=-1,mark='';
+          for(const b of before){
+            const i=xs.indexOf(b);
+            if(i>=0){at=i;mark=b;break;}
+          }
+          if(at>=0){
+            xs=xs.slice(0,at)+tag+xs.slice(at);
+            zip.file(sp,xs);
+            log.push('contents set to refresh when the document opens');
+          }
+        }
+      }
+    }catch(e){ log.push('could not set the contents to refresh: '+(e&&e.message||e)); }
+
+    /* Folder entries in the zip stop a document opening or co-editing through
+       SharePoint and Drive. JSZip puts them back on every zip.file() call, so
+       they are stripped immediately before each write. */
+    let strippedDirs=0;
+    const writeDocx=async()=>{
+      try{
+        const dirs=[];
+        zip.forEach((path,f)=>{ if(f.dir)dirs.push(path); });
+        /* zip.remove() on a folder takes everything under it with it, so the
+           entry is dropped from the index instead */
+        dirs.forEach(d=>{ if(zip.files&&zip.files[d])delete zip.files[d]; });
+        strippedDirs+=dirs.length;
+      }catch(e){}
+      return zip.generateAsync({type:'blob',
+        mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+    };
+
     const slug=(v.siteAddress||'site').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,40);
     const name=el('optName').checked?('ARCP_'+(v.jobNumber||'job')+'_'+slug+'.docx'):'ARCP.docx';
-    return {blob:blob,name:name,log:log,customs:customs,v:v,today:today};
+
+    /* one build, two documents: the plan, and the forms the supervisor fills in */
+    let pack=null;
+    const wantSplit=el('optSplit')&&el('optSplit').checked
+                    &&typeof buildPack==='function'&&typeof splitBody==='function';
+    if(wantSplit){
+      const packDoc=new DOMParser().parseFromString(ser(doc),'application/xml');
+      const made=buildPack(packDoc,v);
+      if(made){
+        zip.file('word/document.xml',ser(packDoc));
+        const pblob=await writeDocx();
+        pack={blob:pblob,name:name.replace(/\.docx$/,'')+'_site_forms.docx'};
+        const cut=splitBody(doc);
+        zip.file('word/document.xml',ser(doc));
+        log.push('split into two documents \u2014 the plan, and a site forms pack ('+cut+' blocks moved)');
+      }
+    }
+    const blob=await writeDocx();
+    if(strippedDirs)log.push('zip folder entries removed so the files open cleanly from the drive');
+    return {blob:blob,name:name,log:log,customs:customs,v:v,today:today,pack:pack};
   }
 }
 
@@ -3657,12 +6189,18 @@ el('go').addEventListener('click',async()=>{
     const {blob,name,log,customs,v,today}=r;
     await saveFile(name,blob);
     const saved=[name];
+    if(r.pack){ await saveFile(r.pack.name,r.pack.blob); saved.push(r.pack.name); }
     /* a SWMS for each custom method, saved beside the plan */
-    if(customs.length&&typeof buildCustomSwms==='function'){
+    const toWrite=customs.filter(c=>!c.attach);
+    if(customs.length>toWrite.length)
+      log.push((customs.length-toWrite.length)+' custom method'+(customs.length-toWrite.length>1?'s have':' has')
+        +' its SWMS attached at Appendix 3 rather than generated.');
+    if(toWrite.length&&typeof buildCustomSwms==='function'){
       if(!SWMSBLANK){
-        log.push('No blank SWMS loaded, so no SWMS was generated for the '+customs.length+' custom method'+(customs.length>1?'s':'')+'.');
+        log.push('No blank SWMS loaded, so no SWMS was generated for the '+toWrite.length+' custom method'+(toWrite.length>1?'s':'')+'.');
       }else{
-        for(let i=0;i<customs.length;i++){
+        for(let i=0;i<toWrite.length;i++){
+          const customs=toWrite;
           try{
             const sb=await buildCustomSwms(customs[i],i+1,{
               site:v.siteAddress,client:v.client,number:v.jobNumber,today:today.toLocaleDateString('en-NZ')});
@@ -3687,13 +6225,316 @@ if(typeof ENCLOSURE!=='undefined'){
   el('encl').innerHTML='<option value="">\u2014 select \u2014</option>'
     +ENCLOSURE.map(o=>'<option value="'+o.k+'">'+o.t+'</option>').join('');
 }
+/* A controlled area has no enclosure, so none of the enclosure set-up belongs
+   on the form or in the document. The questions go away and anything already
+   typed in them is cleared, whether the answer was picked here or came in off
+   the job schedule. */
+/* ---- the Part D forms pack ---------------------------------------------- */
+function jobDays(){
+  const typed=parseInt((el('jobDays')||{}).value,10);
+  if(typed>0)return typed;
+  const a=(el('startDate')||{}).value,b=(el('endDate')||{}).value;
+  if(!a||!b)return 0;
+  const d1=new Date(a+'T00:00:00'),d2=new Date(b+'T00:00:00');
+  if(isNaN(d1)||isNaN(d2)||d2<d1)return 0;
+  /* working days, weekends out */
+  let n=0;
+  for(let d=new Date(d1);d<=d2;d.setDate(d.getDate()+1)){
+    const w=d.getDay();
+    if(w!==0&&w!==6)n++;
+  }
+  return n;
+}
+function buildForms(){
+  const host=el('formPick');
+  if(!host||host.dataset.built||typeof CB_FORMS==='undefined')return;
+  host.dataset.built='1';
+  CB_FORMS.forEach(f=>{
+    const l=document.createElement('label');
+    l.className='sdsopt';
+    const cb=document.createElement('input');
+    cb.type='checkbox';cb.id='F_'+f.id;cb.value=f.id;
+    cb.addEventListener('change',()=>{cb.dataset.touched='1';formsNote();});
+    const t=document.createElement('span');
+    t.innerHTML='<b>'+f.id+'</b> &nbsp;'+esc(f.t)
+      +(f.why?(' <span style="color:var(--mute)">\u2014 '+esc(f.why)+'</span>'):'');
+    l.appendChild(cb);l.appendChild(t);host.appendChild(l);
+  });
+  formsDefaults();
+}
+function formsCtx(){
+  const enc=(typeof ENCLOSURE!=='undefined')
+    ? (ENCLOSURE.find(o=>o.k===el('encl').value)||null):null;
+  return {enclosure:!!(enc&&enc.applies==='Yes'),
+          mainContractor:(el('mainContractor')?el('mainContractor').value:'yes')!=='no',
+          days:jobDays()};
+}
+/* the answers set the ticks; anything the PM touches stays as they left it */
+function formsDefaults(){
+  if(typeof CB_FORMS==='undefined')return;
+  const ctx=formsCtx();
+  CB_FORMS.forEach(f=>{
+    const cb=el('F_'+f.id);
+    if(!cb||cb.dataset.touched)return;
+    cb.checked=cbFormDefault(f,ctx);
+  });
+  formsNote();
+}
+function chosenForms(){
+  const out={};
+  if(typeof CB_FORMS==='undefined')return out;
+  CB_FORMS.forEach(f=>{const cb=el('F_'+f.id);if(cb)out[f.id]=cb.checked;});
+  return out;
+}
+function formsNote(){
+  const n=el('formNote');
+  if(!n)return;
+  const on=Object.keys(chosenForms()).filter(k=>chosenForms()[k]);
+  const d=jobDays();
+  n.textContent=on.length+' form'+(on.length===1?'':'s')+' in the pack: '+on.join(', ')
+    +(d?('  \u00b7  '+d+' working day'+(d===1?'':'s')+' planned'):'');
+}
+
+/* ---- site-specific hazards: the numbered rows at the end of the table --- */
+const CTRL_LEVELS=['Elimination','Substitution','Isolation','Engineering','Administrative','PPE'];
+function riskWord(n){return n>=20?'VERY HIGH':n>=13?'HIGH':n>=6?'MEDIUM':'LOW';}
+function riskText(l,s){
+  const L=+l,S=+s;
+  if(!L||!S)return '';
+  return (L*S)+' · '+riskWord(L*S);
+}
+function hazRow(){
+  const host=el('hazs');
+  const d=document.createElement('div');d.className='hazcard haz';
+  const num=['<option value="">&mdash;</option>']
+    .concat([1,2,3,4,5].map(n=>'<option>'+n+'</option>')).join('');
+  d.innerHTML=
+    '<div class="grid">'
+    +'<div><label>Hazard / risk</label><input class="hzName" placeholder="e.g. Live overhead lines above the waste route"></div>'
+    +'<div><label>Potential consequence</label><input class="hzCons" placeholder="e.g. Electrocution, burns"></div>'
+    +'</div>'
+    +'<div class="hzrisk"><span class="hzlab">Before controls</span>'
+    +'<label>Likelihood<select class="hzL1">'+num+'</select></label>'
+    +'<label>Severity<select class="hzS1">'+num+'</select></label>'
+    +'<b class="hzR1"></b></div>'
+    +'<div class="grid" style="margin-top:8px">'
+    +'<div><label>Controls</label><input class="hzCtrl" placeholder="What is actually done about it on this job"></div>'
+    +'<div><label>Control level</label><div class="checks hzLev">'
+    + CTRL_LEVELS.map(c=>'<label><input type="checkbox" value="'+c+'">'+c+'</label>').join('')
+    +'</div></div></div>'
+    +'<div class="hzrisk"><span class="hzlab">After controls</span>'
+    +'<label>Likelihood<select class="hzL2">'+num+'</select></label>'
+    +'<label>Severity<select class="hzS2">'+num+'</select></label>'
+    +'<b class="hzR2"></b>'
+    +'<button type="button" class="rm" data-rm="1" style="margin-left:auto">Remove</button></div>';
+  const show=()=>{
+    d.querySelector('.hzR1').textContent=riskText(d.querySelector('.hzL1').value,d.querySelector('.hzS1').value);
+    d.querySelector('.hzR2').textContent=riskText(d.querySelector('.hzL2').value,d.querySelector('.hzS2').value);
+    hazNote();
+    if(typeof refresh==='function')refresh();
+  };
+  d.querySelectorAll('input,select').forEach(i=>i.addEventListener('input',show));
+  d.querySelectorAll('select').forEach(i=>i.addEventListener('change',show));
+  d.querySelector('[data-rm]').addEventListener('click',()=>{d.remove();hazNote();if(typeof refresh==='function')refresh();});
+  host.appendChild(d);
+  return d;
+}
+function hazNote(){
+  const n=readHazards().length,e=el('hazNote');
+  if(e)e.textContent=n?n+' hazard'+(n>1?'s':'')+' will be added to the table':'';
+}
+function readHazards(){
+  return Array.from(document.querySelectorAll('.haz')).map(d=>{
+    const g=c=>{const e=d.querySelector(c);return e?e.value.trim():'';};
+    const lev=Array.from(d.querySelectorAll('.hzLev input:checked')).map(i=>i.value).join(' · ');
+    return {name:g('.hzName'),cons:g('.hzCons'),ctrl:g('.hzCtrl'),lev:lev,
+            l1:g('.hzL1'),s1:g('.hzS1'),l2:g('.hzL2'),s2:g('.hzS2'),
+            r1:riskText(g('.hzL1'),g('.hzS1')),r2:riskText(g('.hzL2'),g('.hzS2'))};
+  }).filter(h=>h.name);
+}
+
+/* ---- A8: who was told, and when ---------------------------------------- */
+function buildA8(){
+  const host=el('a8');
+  if(!host||host.dataset.built||typeof PARTIES==='undefined')return;
+  host.dataset.built='1';
+  const head=document.createElement('div');
+  head.className='a8row a8head';
+  ['Party','Name','Contact','Date notified','By whom'].forEach(h=>{
+    const d=document.createElement('div');d.textContent=h;head.appendChild(d);
+  });
+  host.appendChild(head);
+  PARTIES.forEach(p=>{
+    const row=document.createElement('div');row.className='a8row';
+    const lab=document.createElement('div');lab.className='a8p';lab.textContent=p.t;
+    row.appendChild(lab);
+    ['name','contact','date','by'].forEach(f=>{
+      const i=document.createElement('input');
+      i.id='P_'+p.k+'_'+f;
+      if(f==='date')i.placeholder='dd/mm/yyyy';
+      i.addEventListener('input',()=>{i.dataset.touched='1';i.classList.remove('derived');});
+      row.appendChild(i);
+    });
+    host.appendChild(row);
+  });
+}
+/* fills the rows that can be worked out from what has already been entered */
+function a8Defaults(){
+  if(!el('a8')||!el('a8').dataset.built)return;
+  const put=(k,f,val)=>{
+    const e=el('P_'+k+'_'+f);
+    if(e&&!e.dataset.touched&&val){e.value=val;e.classList.add('derived');}
+  };
+  const by=typeof bareName==='function'?bareName(el('preparedBy').value):el('preparedBy').value;
+  put('worksafe','date',el('notificationDate').value.trim());
+  put('worksafe','by',by);
+  put('client','name',el('client').value.trim());
+  put('client','contact',el('clientContact').value.trim());
+  put('laa','name',el('laaCompany').value.trim());
+  put('laa','contact',el('laaContact').value.trim());
+  /* the neighbours list feeds the neighbours row */
+  const lines=(el('neighbours').value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(lines.length&&lines[0]!=='None'){
+    const names=[],phones=[];
+    lines.forEach(l=>{
+      const bits=l.split('  ·  ');
+      names.push(bits[0]||l);
+      const ph=bits.filter(x=>/\d{6,}/.test(x.replace(/\s/g,'')))[0];
+      if(ph)phones.push(ph);
+    });
+    put('neighbour','name',names.join('\n'));
+    put('neighbour','contact',phones.join('\n'));
+  }
+  ['client','head','owner','occupier','adjacent','neighbour','laa','other'].forEach(k=>{
+    if(el('P_'+k+'_name')&&el('P_'+k+'_name').value.trim())put(k,'by',by);
+  });
+}
+function a8Rows(){
+  const out={};
+  if(typeof PARTIES==='undefined')return out;
+  PARTIES.forEach(p=>{
+    const g=f=>{const e=el('P_'+p.k+'_'+f);return e?e.value.trim():'';};
+    const v={name:g('name'),contact:g('contact'),date:g('date'),by:g('by')};
+    if(v.name||v.contact||v.date||v.by)out[p.k]=v;
+  });
+  return out;
+}
+
+/* ---- adjacent occupancies: a row each, name, address and phone ---------- */
+function nbrRow(v){
+  const host=el('nbrs');
+  const d=document.createElement('div');
+  d.className='nbr';
+  d.innerHTML='<input class="nName" placeholder="Occupier or business name">'
+    +'<input class="nAddr" placeholder="Address or unit">'
+    +'<input class="nPhone" placeholder="Phone">'
+    +'<button type="button" class="rm" data-rm="1" title="Remove">&times;</button>';
+  if(v){
+    d.querySelector('.nName').value=v.name||'';
+    d.querySelector('.nAddr').value=v.addr||'';
+    d.querySelector('.nPhone').value=v.phone||'';
+  }
+  d.querySelector('[data-rm]').addEventListener('click',()=>{d.remove();syncNbrs();});
+  d.querySelectorAll('input').forEach(i=>i.addEventListener('input',syncNbrs));
+  host.appendChild(d);
+  return d;
+}
+/* the rows are the form; the hidden field is what the document is written from,
+   so the schedule can still send a plain string and nothing downstream changes */
+function syncNbrs(){
+  const none=el('nbrNone').checked;
+  el('nbrs').style.display=none?'none':'';
+  el('nbrAdd').style.display=none?'none':'';
+  const lines=[];
+  if(!none){
+    el('nbrs').querySelectorAll('.nbr').forEach(d=>{
+      const bits=[d.querySelector('.nName').value.trim(),
+                  d.querySelector('.nAddr').value.trim(),
+                  d.querySelector('.nPhone').value.trim()].filter(Boolean);
+      if(bits.length)lines.push(bits.join('  ·  '));
+    });
+  }
+  el('neighbours').value=none?'None':lines.join('\n');
+  const note=el('nbrNote');
+  if(note)note.textContent=none?'A1 will read “None”.'
+    :(lines.length?lines.length+' neighbour'+(lines.length>1?'s':'')+' will be listed in A1, one per line.'
+     :'Each neighbour goes in on its own line in A1, as name, address and phone.');
+  if(typeof refresh==='function')refresh();
+}
+/* a plain string off the job schedule becomes rows: one per line, or split on
+   semicolons, with the parts separated by a dot, a dash, a comma or a tab */
+function neighboursFromText(s){
+  const t=String(s||'').trim();
+  el('nbrs').textContent='';
+  el('nbrNone').checked=/^(none|n\/a|nil|no neighbours)\.?$/i.test(t);
+  if(!t||el('nbrNone').checked){syncNbrs();return;}
+  t.split(/\r?\n|;/).map(x=>x.trim()).filter(Boolean).forEach(line=>{
+    const parts=line.split(/\s+·\s+|\s+[—-]\s+|\t|,(?=\s)/).map(x=>x.trim()).filter(Boolean);
+    const phone=parts.find(x=>/\d{6,}/.test(x.replace(/\s/g,'')))||'';
+    const rest=parts.filter(x=>x!==phone);
+    nbrRow({name:rest[0]||line,addr:rest.slice(1).join(', '),phone:phone});
+  });
+  syncNbrs();
+}
+el('nbrAdd').addEventListener('click',()=>{nbrRow();syncNbrs();});
+el('nbrNone').addEventListener('change',syncNbrs);
+el('neighbours').addEventListener('change',e=>{
+  /* the schedule writes the hidden field directly */
+  if(e&&e.isTrusted===false)neighboursFromText(el('neighbours').value);
+});
+
+const ENCL_FIELDS=['enclL','enclW','enclH','npuDischarge','viewPanel','enclosureDims','enclosureVol','npuModel'];
+function enclToggle(){
+  const k=el('encl').value;
+  const spec=(typeof ENCLOSURE!=='undefined')?ENCLOSURE.find(o=>o.k===k):null;
+  const off=!!spec&&spec.applies==='N/A';
+  ['enclSetup','enclNPU','ach'].forEach(id=>{const b=el(id);if(b)b.style.display=off?'none':'';});
+  const note=el('enclNote');
+  if(note)note.style.display=off?'':'none';
+  if(off){
+    let wiped=0;
+    ENCL_FIELDS.forEach(id=>{
+      const f=el(id);
+      if(f&&f.value){f.value='';delete f.dataset.touched;f.dispatchEvent(new Event('input',{bubbles:true}));wiped++;}
+    });
+    if(wiped&&typeof npuPreview==='function')npuPreview();
+  }
+}
+['preparedBy','reviewedBy'].forEach(id=>{
+  const sel=el(id);
+  if(!sel)return;
+  sel.addEventListener('change',()=>{
+    if(!/^Other /.test(sel.value))return;
+    const n=(window.prompt('Name of the person who '+(id==='preparedBy'?'prepared':'reviewed')+' this plan:')||'').trim();
+    if(n)ensureOption(id,n);else sel.value='';
+    if(typeof refresh==='function')refresh();
+  });
+});
+el('encl').addEventListener('change',enclToggle);
+el('encl').addEventListener('input',enclToggle);
 if(typeof initPreview==='function')initPreview();
 
 if(typeof initHandover==='function')initHandover();
 if(typeof initPull==='function')initPull();
 
 ['enclL','enclW','enclH','npuModel'].forEach(id=>{const e=el(id);if(e)e.addEventListener('input',npuPreview);});
-setupDrawings();renderStages();el('nStages').addEventListener('change',renderStages);if(typeof initLists==='function')initLists();
+/* A2 mirrors the quantity and the location typed in step 2, so keep it current */
+['qtyAsb','locExtent'].forEach(id=>{const e=el(id);if(e)e.addEventListener('input',()=>applyDefaults());});
+enclToggle();nbrRow();syncNbrs();buildA8();a8Defaults();hazRow();hazNote();
+if(typeof initApprovedDocs==='function')initApprovedDocs();
+initManagers();
+buildForms();
+['encl','mainContractor','startDate','endDate','jobDays'].forEach(id=>{
+  const e=el(id);if(e)['change','input'].forEach(ev=>e.addEventListener(ev,formsDefaults));
+});
+if(typeof initSchedLists==='function')initSchedLists();
+if(typeof initAssessors==='function')initAssessors();
+el('hazAdd').addEventListener('click',()=>{hazRow();hazNote();});
+setupDrawings();
+['client','clientContact','laaCompany','laaContact','notificationDate','preparedBy','neighbours']
+  .forEach(id=>{const e=el(id);if(e)['input','change'].forEach(ev=>e.addEventListener(ev,a8Defaults));});
+setupDrawings();renderStages();el('nStages').addEventListener('change',()=>{renderStages();if(typeof refreshAreaSelects==='function')refreshAreaSelects();});
+el('stageRows').addEventListener('input',()=>{if(typeof refreshAreaSelects==='function')refreshAreaSelects();});if(typeof initLists==='function')initLists();
 
 /* ================= web build ================= */
 
@@ -3723,7 +6564,8 @@ async function loadRegister(){
   const ep=(typeof schedEndpoint==='function')?schedEndpoint():'';
   if(!ep){if(note)note.textContent='No schedule address set \u2014 name the crew by hand.';return;}
   try{
-    const r=await fetch(ep+(ep.indexOf('?')>=0?'&':'?')+'action=register'+_rk(),{credentials:'omit'});
+    const rk=(typeof _rk==='function')?_rk():'';
+    const r=await fetch(ep+(ep.indexOf('?')>=0?'&':'?')+'action=register'+rk,{credentials:'omit'});
     if(!r.ok)throw new Error('the schedule answered '+r.status);
     const d=await r.json();
     const arr=(d&&Array.isArray(d.register))?d.register:(Array.isArray(d)?d:[]);
