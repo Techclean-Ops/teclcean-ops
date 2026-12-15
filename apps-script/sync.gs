@@ -16,6 +16,7 @@ function doPost(e) {
     lock.waitLock(25000);
     const data = JSON.parse(e.postData.contents);
     if (data.action === 'wfmPushDates' && typeof wfmPushDates_ === 'function') return json(wfmPushDates_(data));   // Admin only; push key checked in wfm.gs
+    if (data.action === 'arcpRecord') return json(keyBad_(data.key) ? NEED_KEY : arcpRecord_(data));                // ARCP Builder: plan built → log it
     if (data.action === 'docUpload') return json(docUpload_(data));                       // ARCP Builder admin: replace the fixed template (ADMIN_KEY)
     if (data.action === 'sync') {
       if (keyBad_(data.key)) return json(NEED_KEY);
@@ -49,6 +50,7 @@ function doGet(e) {
   if (p.action === 'workDays') return json(workDaysFeed_(p.staff || ''));  // Admin → Site days (licence evidence from timesheets)
   if (p.action === 'jobHours') return json(jobHoursFeed_());               // Admin → Supervisor performance (who worked each job)
   if (p.action === 'jobCosts') return json(jobCostsFeed_());               // Admin → Supervisor performance (WorkflowMax actual cost per job)
+  if (p.action === 'arcpLog') return json(arcpLogFeed_());                 // schedule: which jobs have an ARCP, on which template Rev
   if (DOC_FEED[p.action]) return json(docFeed_(p.action));                 // ARCP Builder: approved template / Method Library / blank SWMS
   return json({ok:false, error:'Unknown action'});
 }
@@ -955,4 +957,36 @@ function docUpload_(d) {
   sh.getRange(start, 1, out.length, width).setValues(out.map(r => r.concat(Array(width - r.length).fill(''))));
   return {ok: true, kind: kind, count: out.length, name: out.length === 1 ? out[0][1] : DOC_LABEL_[kind] + ' (' + out.length + ' files)',
     rev: out.map(r => r[2]).filter((v, i, a) => v && a.indexOf(v) === i).join(', '), updated: updated};
+}
+
+
+/** ARCP issue log (v71). When a PM builds an ARCP, the builder posts a short record — job, template and Method
+ *  Library revision, class, methods, who prepared it — never the plan itself. The schedule shows it on the job,
+ *  flags asbestos jobs starting within 5 days with no record, and lists them in Admin → ARCPs. */
+const ARCP_LOG_TAB = 'ARCP Log';
+const ARCP_LOG_HEAD = ['When', 'Job', 'Site', 'Class', 'Template', 'Template Rev', 'Method Library Rev', 'Methods', 'Prepared by', 'Builder', 'File'];
+function arcpLogSheet_() {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  let sh = ss.getSheetByName(ARCP_LOG_TAB);
+  if (!sh) { sh = ss.insertSheet(ARCP_LOG_TAB); sh.getRange(1, 1, 1, ARCP_LOG_HEAD.length).setValues([ARCP_LOG_HEAD]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function arcpRecord_(d) {
+  const job = String(d.job || '').trim().toUpperCase();
+  if (!/^J\d{3,}$/.test(job)) return {ok: false, error: 'No job number on the plan, so it was not recorded.'};
+  const t = (v, n) => { let x = String(Array.isArray(v) ? v.join(', ') : (v == null ? '' : v)).slice(0, n); return /^[=+\-@]/.test(x) ? "'" + x : x; };
+  arcpLogSheet_().appendRow([new Date(), job, t(d.site, 200), t(d.cls, 30), t(d.tpl, 200), t(d.tplRev, 20), t(d.libRev, 40),
+    t(d.methods, 600), t(d.prep, 80), t(d.builder, 40), t(d.file, 200)]);
+  return {ok: true, job: job};
+}
+function arcpLogFeed_() {
+  const sh = arcpLogSheet_(), tz = Session.getScriptTimeZone(), n = sh.getLastRow() - 1;
+  const rows = n > 0 ? sh.getRange(2, 1, n, ARCP_LOG_HEAD.length).getValues() : [];
+  const list = rows.slice(-3000).map(r => ({when: r[0] instanceof Date ? Utilities.formatDate(r[0], tz, "yyyy-MM-dd'T'HH:mm") : String(r[0]),
+    job: String(r[1]), site: String(r[2]), cls: String(r[3]), tpl: String(r[4]), tplRev: String(r[5]), libRev: String(r[6]),
+    methods: String(r[7]), prep: String(r[8]), builder: String(r[9]), file: String(r[10])}));
+  let cur = {};
+  const ds = SpreadsheetApp.openById(SHEET_ID).getSheetByName(DOC_TAB);
+  if (ds && ds.getLastRow() > 1) ds.getRange(2, 1, ds.getLastRow() - 1, 3).getValues().forEach(r => { if (!cur[r[0]] && r[2]) cur[r[0]] = String(r[2]); });
+  return {ok: true, current: {template: cur.template || '', methodlib: cur.methodlib || ''}, list: list};
 }

@@ -2846,7 +2846,7 @@ const PRELOAD_STAFF = {"Auckland":[],"Wellington":[],"Christchurch":[]};
 // Asbestos worker icon: hooded suit, goggles, full-face respirator with twin filters
 const AW = '<svg class="aw-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-1 0)"><path d="M5.5 12.6V8.4a4.5 4.5 0 0 1 9 0v4.2"/><rect x="6.6" y="6.9" width="6.8" height="2.2" rx="1.1" fill="currentColor" stroke="none"/><circle cx="10" cy="11.7" r="2.15"/><circle cx="10" cy="11.7" r=".8" fill="currentColor" stroke="none"/><rect x="3.1" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(-28 4.6 12.75)"/><rect x="13.9" y="11.1" width="3" height="3.3" rx="1" fill="currentColor" stroke="none" transform="rotate(28 15.4 12.75)"/><path d="M8.1 13.7L10 15.6L11.9 13.7"/><path d="M6.9 15.2C4.3 15.9 3 17.7 3 20.2V22.3M13.1 15.2C15.7 15.9 17 17.7 17 20.2V22.3M10 15.6V22.3"/></g><path d="M13.6 19.4L21.2 2.6"/><path fill-rule="evenodd" fill="currentColor" stroke="none" d="M20.4 5.3c.9.8 2.8 2 3 4 .2 1.8-1 3-2.8 3s-3.2-1.2-3.1-3c.1-2 1.9-3.2 2.9-4zM19.7 8.7a.55.55 0 1 0 0 .01zM21.9 9.6a.55.55 0 1 0 0 .01zM20.6 11.1a.5.5 0 1 0 0 .01z"/><path d="M20.4 5.4l-1.4-.6M20.4 5.4l.8-1.3"/></svg>';   // away / out-of-town: suited worker with a bindle
 const WK = '<svg class="wk-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 12.6V7.6a5 5 0 0 1 10 0v5"/><rect x="8.2" y="5.9" width="7.6" height="2.4" rx="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="11.3" r="2.4"/><circle cx="12" cy="11.3" r=".9" fill="currentColor" stroke="none"/><rect x="4.3" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(-28 5.95 12.4)"/><rect x="16.4" y="10.6" width="3.3" height="3.6" rx="1.1" fill="currentColor" stroke="none" transform="rotate(28 18.05 12.4)"/><path d="M9.8 13.4L12 15.6L14.2 13.4"/><path d="M8.3 15C5.3 15.7 3.9 17.6 3.9 20.3V22.3M15.7 15C18.7 15.7 20.1 17.6 20.1 20.3V22.3M12 15.6V22.3"/></svg>';
-const APP_VERSION = 'v157-202612161135';
+const APP_VERSION = 'v158-202612161200';
 let _staffDirty = false; // true only after the user adds/removes a staff member; gates roster push
 // v57: staff changes are sent as operations (add / remove / rename / setAll) so removals stick on the server
 let _staffOps = (function(){ try{ return JSON.parse(localStorage.getItem('aops_staff_ops')||'[]'); }catch(e){ return []; } })();
@@ -3252,7 +3252,7 @@ function renderCal(){
     const need=Number(j.staff)||0, short=!j.done&&!isHold(j)&&(named===0||(need&&named<need));
     return {jcol:_jcol, td:`<td class="td-sticky gt-jtd">
       <div class="job-cell gt-job ${isGrouped?'grp':''} ${j.done?'done':''}" data-jid="${j.id}" onclick="editJob('${j.id}')" style="--cc:${cc[0]}" title="${_esc((j.site||'')+(j.client?' · '+j.client:'')+(j.val?' · $'+Math.round(j.val).toLocaleString('en-NZ'):''))}">
-        <div class="gt-jtop"><span class="gt-cls" style="background:${cc[0]};color:${cc[1]}">${CLASS_LABEL[ck]}</span><span class="gt-no">${_esc(j.jobno||'—')}</span>${awayTag(j,'gt-away')}${spLabel}${heldLabel}${wfmBadge(j)}</div>
+        <div class="gt-jtop"><span class="gt-cls" style="background:${cc[0]};color:${cc[1]}">${CLASS_LABEL[ck]}</span><span class="gt-no">${_esc(j.jobno||'—')}</span>${awayTag(j,'gt-away')}${spLabel}${heldLabel}${wfmBadge(j)}${arcpBadge(j)}</div>
         <div class="gt-site">${_esc(j.site||'No site')}</div>
         ${isHold(j)?'<div class="gt-holdtag">⏸ On hold — start TBC</div>':''}
         ${j.client?`<div class="gt-client">${_esc(j.client)}</div>`:''}
@@ -3737,7 +3737,7 @@ function mgRunningBox(){
   const cell=(lb,c,col)=>`<div class="mg-run-c" style="border-top:3px solid ${col}"><div class="l">${lb}</div><div class="v">${c}<small> jobs</small></div></div>`;
   return `<div class="mg-run"><div class="mg-run-h">${MONTHS[n.getMonth()]} ${n.getFullYear()}<small>jobs this month</small></div>${BRS.map(b=>cell(b,L.filter(j=>j.branch===b).length,BRANCH_COLORS[b])).join('')}${cell('National',L.length,'#A8C800')}</div>`;
 }
-const MG_DASH=[['kpi','📊 Key metrics'],['needs','📋 Weekly needs'],['overview','📈 Overview'],['opt','👷 Staff optimisation'],['inv','🧾 Work vs invoicing'],['sitedays','🦺 Site days'],['supperf','👷 Supervisor performance']];
+const MG_DASH=[['kpi','📊 Key metrics'],['needs','📋 Weekly needs'],['overview','📈 Overview'],['opt','👷 Staff optimisation'],['inv','🧾 Work vs invoicing'],['sitedays','🦺 Site days'],['supperf','👷 Supervisor performance'],['arcp','📄 ARCPs']];
 function mgViewBar(){
   const dash=MG_DASH.some(t=>t[0]===MG.view), last=(()=>{ try{ return localStorage.getItem('aops_dash_tab')||'kpi'; }catch(e){ return 'kpi'; } })();
   let h=`<div class="mg-views"><button class="${dash?'on':''}" onclick="mgSet('view','${last}')">📊 Dashboard</button><button class="${MG.view==='leave'?'on':''}" onclick="mgSet('view','leave')">🏖 Leave &amp; sick</button><button class="${MG.view==='wfm'?'on':''}" onclick="mgSet('view','wfm')">🔗 WorkflowMax check</button><button class="${MG.view==='setup'?'on':''}" onclick="mgSet('view','setup')">⚙ Setup</button><button class="${MG.view==='docs'?'on':''}" onclick="mgSet('view','docs')">📄 ARCP documents</button><button class="${MG.view==='hs'?'on':''}" onclick="mgSet('view','hs')">🦺 H&amp;S <span class="hc-hs-tag">testing</span></button></div>`;
@@ -4893,6 +4893,7 @@ function renderMgmt(){
   if(MG.view==='needs'){ renderMgmtNeeds(el); return; }
   if(MG.view==='sitedays'){ renderMgmtSiteDays(el); return; }
   if(MG.view==='docs'){ renderMgmtDocs(el); return; }
+  if(MG.view==='arcp'){ renderMgmtArcp(el); return; }
   if(MG.view==='supperf'){ renderMgmtSupPerf(el); return; }
   const now=new Date(), today=dsOf(now), br=MG.br, brs=br==='All'?MG_BR:[br];
   const rate=Number(S.cfg.rate)||0, hpd=Number(S.cfg.hpd)||8, pmin=Number(S.cfg.pmin)||30, pmax=Number(S.cfg.pmax)||35;
@@ -8457,6 +8458,68 @@ async function markNotDup(ids){
   ids.forEach(id=>{ const j=S.jobs.find(x=>x.id===id); if(!j) return; j.checklist=j.checklist||{};
     j.checklist.notDup=[...new Set([...(j.checklist.notDup||[]),...ids.filter(x=>x!==id)])]; j.ts=nowIso(); });
   save(); renderAll(); try{ await doSync(true); }catch(e){}
+}
+// ── ARCP issue log (v158): the builder records each plan it builds (job, template Rev, Method Library Rev, methods,
+// prepared by) — never the plan itself. Shown on the job row, red "No ARCP" for asbestos jobs starting within 5 days
+// with none built, and listed in Admin → Dashboard → ARCPs.
+const AL={map:{},list:[],cur:{},loaded:false,loading:false,err:''};
+const ARCP_CLASSES=['A','AB','B','Roof'];
+function arcpLogLoad(force){
+  if(!S.gsUrl||AL.loading||(AL.loaded&&!force)) return; AL.loading=true; const k=readKey();
+  fetch(S.gsUrl+'?action=arcpLog'+(k?'&key='+encodeURIComponent(k):'')+'&t='+Date.now()).then(r=>r.json()).then(d=>{
+    AL.loading=false; AL.loaded=true;
+    if(!d.ok){ AL.err=d.needKey?'This device needs the server key (Setup → Server key).':(d.error||'Could not load the ARCP log.'); return; }
+    AL.err=''; AL.list=d.list||[]; AL.cur=d.current||{}; AL.map={};
+    AL.list.forEach(r=>{ const k2=String(r.job||'').toUpperCase(); if(!AL.map[k2]||r.when>AL.map[k2].when) AL.map[k2]=r; });
+    renderAll();
+  }).catch(()=>{ AL.loading=false; AL.loaded=true; AL.err='Could not reach the server.'; });
+}
+function _arcpNeeds(j){ return !j._del&&ARCP_CLASSES.includes(classKey(j)); }
+function arcpStatus(j){
+  if(!_arcpNeeds(j)) return null;
+  const r=AL.map[String(j.jobno||'').trim().toUpperCase()];
+  if(r){ const old=AL.cur.template&&r.tplRev&&r.tplRev!==AL.cur.template; return {st:old?'old':'ok',r:r}; }
+  if(j.done||closeoutOf(j)) return {st:'none-quiet'};
+  const today=dsOf(new Date()), lim=dsOf(new Date(Date.now()+5*864e5));
+  if(j.start&&j.start>=today&&j.start<=lim) return {st:'due'};
+  if(j.start&&j.start<today&&(!j.finish||j.finish>=today)) return {st:'running'};
+  return {st:'none-quiet'};
+}
+function _arcpWhen(w){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(w||''); return m?(+m[3])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[2]-1]:''; }
+function _arcpShortName(n){ const p=String(n||'').trim().split(/\s+/); return p.length>1?p[0][0]+'. '+p.slice(1).join(' '):(p[0]||''); }
+function arcpText(r){ return 'ARCP issued — Rev '+(r.tplRev||'?')+', '+_arcpWhen(r.when)+(r.prep?', '+_arcpShortName(r.prep):''); }
+function arcpBadge(j){
+  if(!AL.loaded){ arcpLogLoad(); return ''; }
+  const a=arcpStatus(j); if(!a) return '';
+  const st='font-size:9px;border-radius:6px;padding:0 5px;margin-left:4px;white-space:nowrap;';
+  if(a.st==='ok') return `<span style="${st}background:#14532D;color:#BBF7D0" title="${_esc(arcpText(a.r))}">📄 ARCP</span>`;
+  if(a.st==='old') return `<span style="${st}background:#78350F;color:#FDE68A" title="${_esc(arcpText(a.r)+' — current template is Rev '+AL.cur.template)}">📄 ARCP old rev</span>`;
+  if(a.st==='due') return `<span style="${st}background:#B91C1C;color:#fff;font-weight:700" title="Starts ${_esc(j.start)} — no ARCP built yet. Right-click → Create ARCP.">📄 No ARCP</span>`;
+  return '';
+}
+function renderMgmtArcp(el){
+  if(!AL.loaded&&!AL.loading) arcpLogLoad();
+  const esc=_esc, today=dsOf(new Date()), back=dsOf(new Date(Date.now()-30*864e5)), ahead=dsOf(new Date(Date.now()+90*864e5));
+  const brs=MG.br==='All'?MG_BR:[MG.br];
+  const jobs=S.jobs.filter(j=>_arcpNeeds(j)&&brs.includes(j.branch)&&j.start&&j.start<=ahead&&(j.finish||j.start)>=back);
+  const rank={due:0,running:1,old:2,'none-quiet':3,ok:4};
+  const rows=jobs.map(j=>({j,a:arcpStatus(j)||{st:'none-quiet'}})).sort((x,y)=>(rank[x.a.st]-rank[y.a.st])||String(x.j.start).localeCompare(String(y.j.start)));
+  const cnt=k=>rows.filter(x=>x.a.st===k).length;
+  let h=mgViewBar()+`<div class="mg-head"><h2>ARCPs</h2><span class="mg-sub">Asbestos jobs from 30 days back to 90 days ahead · current template Rev ${esc(AL.cur.template||'—')} · Method Library Rev ${esc(AL.cur.methodlib||'—')}</span></div>`;
+  if(AL.err) h+=`<div style="color:#F59E0B;margin:8px 0">${esc(AL.err)}</div>`;
+  if(AL.loading&&!AL.loaded) h+=`<div style="margin:8px 0">Loading the ARCP log…</div>`;
+  h+=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
+    <div class="mg-tile" style="border-left:4px solid #B91C1C;padding:6px 10px"><b style="font-size:18px">${cnt('due')}</b><br><span class="mg-sub">No ARCP, starts within 5 days</span></div>
+    <div class="mg-tile" style="border-left:4px solid #9CA3AF;padding:6px 10px"><b style="font-size:18px">${cnt('running')}</b><br><span class="mg-sub">Running with no ARCP recorded</span></div>
+    <div class="mg-tile" style="border-left:4px solid #D97706;padding:6px 10px"><b style="font-size:18px">${cnt('old')}</b><br><span class="mg-sub">Built on an older template</span></div>
+    <div class="mg-tile" style="border-left:4px solid #16A34A;padding:6px 10px"><b style="font-size:18px">${cnt('ok')}</b><br><span class="mg-sub">Issued on the current template</span></div></div>
+  <p class="mg-sub" style="margin:0 0 8px">Recording started 16 Dec 2026 — plans built before then show as "not recorded".</p>
+  <table class="mg-tbl"><tr><th>Status</th><th>Job</th><th>Site</th><th>Branch</th><th>Class</th><th>Start</th><th>Rev</th><th>Built</th><th>Prepared by</th><th>Methods</th></tr>`;
+  const lab={due:['No ARCP — starts soon','#B91C1C'],running:['Not recorded (running)','#9CA3AF'],old:['Older template','#D97706'],'none-quiet':['Not built yet','#6B7280'],ok:['Issued','#16A34A']};
+  rows.forEach(({j,a})=>{ const r=a.r||{}, L=lab[a.st];
+    h+=`<tr style="cursor:pointer" onclick="editJob('${j.id}')"><td><span style="color:${L[1]};font-weight:700">${L[0]}</span></td><td>${esc(j.jobno||'')}</td><td>${esc(j.site||'')}</td><td>${esc(j.branch||'')}</td><td>${esc(CLASS_LABEL[classKey(j)]||'')}</td><td>${esc(j.start||'')}</td><td>${esc(r.tplRev||'')}</td><td>${esc(r.when?String(r.when).replace('T',' '):'')}</td><td>${esc(r.prep||'')}</td><td style="font-size:11px">${esc(r.methods||'')}</td></tr>`; });
+  if(!rows.length) h+=`<tr><td colspan="10" class="mg-sub">No asbestos jobs in this window.</td></tr>`;
+  el.innerHTML=h+`</table><div style="margin-top:10px"><button onclick="arcpLogLoad(true)">↻ Refresh</button></div>`;
 }
 function wfmBadge(j, big){
   const f=wfmFlag(j);
