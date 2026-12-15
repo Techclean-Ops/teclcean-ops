@@ -923,7 +923,7 @@ function docFeed_(kind) {
   const files = rows.map(r => ({name: String(r[1]), b64: r.slice(5, 5 + (Number(r[4]) || 0)).join('')}));
   const revs = rows.map(r => String(r[2])).filter((v, i, a) => v && a.indexOf(v) === i);
   const out = {ok: true, name: files.length === 1 ? files[0].name : DOC_LABEL_[kind] + ' (' + files.length + ' files)',
-    rev: revs.length === 1 ? revs[0] : revs.join(', '), updated: String(rows[0][3]), count: files.length, files: files};
+    rev: revs.length === 1 ? revs[0] : revs.join(', '), updated: (rows[0][3] instanceof Date ? Utilities.formatDate(rows[0][3], Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm") : String(rows[0][3])), count: files.length, files: files};
   if (files.length === 1) out.b64 = files[0].b64;
   return out;
 }
