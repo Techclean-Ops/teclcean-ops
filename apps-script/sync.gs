@@ -16,6 +16,7 @@ function doPost(e) {
     lock.waitLock(25000);
     const data = JSON.parse(e.postData.contents);
     if (data.action === 'wfmPushDates' && typeof wfmPushDates_ === 'function') return json(wfmPushDates_(data));   // Admin only; push key checked in wfm.gs
+    if (data.action === 'docUpload') return json(docUpload_(data));                       // ARCP Builder admin: replace the fixed template (ADMIN_KEY)
     if (data.action === 'sync') {
       if (keyBad_(data.key)) return json(NEED_KEY);
       // v54: out-of-date copies of the app (open in a browser that hasn't been refreshed) are not allowed to save —
@@ -902,30 +903,46 @@ function syncLog_(rows) {
 
 
 /** Approved source documents for the ARCP Builder (v69).
- *  Files live in one Drive folder, "TechClean ARCP - Approved documents". Drop the approved .docx in; the
- *  feed serves the highest Rev whose name carries the document code. Names containing TRIAL or SUPERSEDED
- *  are never served, so a trial copy can sit in the folder without reaching a plan. `updated` is the file's
- *  last change in Drive, so builders re-download only when the file itself changes. */
-const DOC_FOLDER = 'TechClean ARCP - Approved documents';
+ *  The builder holds a fixed template; the admin replaces it from the builder (Admin → Replace template).
+ *  The file is kept inside the schedule's own Sheet, tab "Source Docs" (one row per document, base64 split
+ *  across cells), so there is no folder anyone else can drop files into.
+ *  Reading needs the read key (doGet). Replacing needs ADMIN_KEY, a Script Property only the admin knows.
+ *  Names containing TRIAL are refused, so a trial copy can never become the served template. */
+const DOC_TAB = 'Source Docs', DOC_CHUNK = 45000;
 const DOC_FEED = { template: /TC-ARCP-SSSP-001/i, methodlib: /TC-METH-LIB-001/i, swmsblank: /TC-SWMS-BLANK/i };
+function docSheet_() {
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  let sh = ss.getSheetByName(DOC_TAB);
+  if (!sh) { sh = ss.insertSheet(DOC_TAB); sh.getRange(1, 1, 1, 6).setValues([['Kind', 'Name', 'Rev', 'Updated', 'Chunks', 'Data →']]); sh.hideSheet(); }
+  return sh;
+}
 function docFeed_(kind) {
-  const rx = DOC_FEED[kind], none = {ok: false, error: 'not published yet'};
-  const it = DriveApp.getFoldersByName(DOC_FOLDER);
-  if (!it.hasNext()) return none;
-  const revOf = n => { const m = /Rev\s*\.?\s*(\d+(?:\.\d+)*)/i.exec(n); return m ? m[1] : '0'; };
-  const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number);
-    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
-  let best = null;
-  const files = it.next().getFiles();
-  while (files.hasNext()) {
-    const f = files.next(), n = f.getName();
-    if (!rx.test(n) || !/\.docx$/i.test(n) || /trial|superseded/i.test(n) || f.isTrashed()) continue;
-    const r = revOf(n), c = best ? cmp(r, best.r) : 1;
-    if (c > 0 || (c === 0 && f.getLastUpdated() > best.f.getLastUpdated())) best = {f: f, r: r};
+  const sh = docSheet_(), rows = sh.getDataRange().getValues();
+  for (let r = 1; r < rows.length; r++) {
+    if (rows[r][0] !== kind) continue;
+    const n = Number(rows[r][4]) || 0;
+    return {ok: true, name: String(rows[r][1]), rev: String(rows[r][2]), updated: String(rows[r][3]),
+      b64: rows[r].slice(5, 5 + n).join('')};
   }
-  if (!best) return none;
-  const f = best.f;
-  return {ok: true, name: f.getName(), rev: best.r,
-    updated: Utilities.formatDate(f.getLastUpdated(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm"),
-    b64: Utilities.base64Encode(f.getBlob().getBytes())};
+  return {ok: false, error: 'not published yet'};
+}
+function docUpload_(d) {
+  const ak = PropertiesService.getScriptProperties().getProperty('ADMIN_KEY');
+  if (!ak || String(d.adminKey || '') !== ak) return {ok: false, error: 'Admin key not accepted.'};
+  const kind = String(d.kind || ''), name = String(d.name || '').trim();
+  const b64 = String(d.b64 || '').replace(/^data:[^,]*,/, '');
+  if (!DOC_FEED[kind]) return {ok: false, error: 'Unknown document type.'};
+  if (!DOC_FEED[kind].test(name)) return {ok: false, error: 'File name must contain ' + String(DOC_FEED[kind]).replace(/^\/|\/i$/g, '') + '.'};
+  if (/trial/i.test(name)) return {ok: false, error: 'A TRIAL file cannot be published.'};
+  if (!/\.docx$/i.test(name) || b64.length < 1000 || b64.slice(0, 4) !== 'UEsD') return {ok: false, error: 'That is not a .docx file.'};
+  const m = /Rev\s*\.?\s*(\d+(?:\.\d+)*)/i.exec(name), rev = m ? m[1] : '';
+  const updated = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm");
+  const chunks = []; for (let i = 0; i < b64.length; i += DOC_CHUNK) chunks.push(b64.slice(i, i + DOC_CHUNK));
+  const sh = docSheet_(), rows = sh.getDataRange().getValues();
+  let row = rows.length + 1;
+  for (let r = 1; r < rows.length; r++) if (rows[r][0] === kind) { row = r + 1; break; }
+  if (row <= rows.length) sh.getRange(row, 1, 1, sh.getMaxColumns()).clearContent();
+  if (sh.getMaxColumns() < 5 + chunks.length) sh.insertColumnsAfter(sh.getMaxColumns(), 5 + chunks.length - sh.getMaxColumns());
+  sh.getRange(row, 1, 1, 5 + chunks.length).setValues([[kind, name, rev, updated, chunks.length].concat(chunks)]);
+  return {ok: true, kind: kind, name: name, rev: rev, updated: updated};
 }
