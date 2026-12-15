@@ -48,6 +48,7 @@ function doGet(e) {
   if (p.action === 'workDays') return json(workDaysFeed_(p.staff || ''));  // Admin → Site days (licence evidence from timesheets)
   if (p.action === 'jobHours') return json(jobHoursFeed_());               // Admin → Supervisor performance (who worked each job)
   if (p.action === 'jobCosts') return json(jobCostsFeed_());               // Admin → Supervisor performance (WorkflowMax actual cost per job)
+  if (DOC_FEED[p.action]) return json(docFeed_(p.action));                 // ARCP Builder: approved template / Method Library / blank SWMS
   return json({ok:false, error:'Unknown action'});
 }
 
@@ -897,4 +898,34 @@ function syncLog_(rows) {
     sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows);
     const extra = sh.getLastRow() - 1001; if (extra > 0) sh.deleteRows(2, extra);
   } catch (e) {}
+}
+
+
+/** Approved source documents for the ARCP Builder (v69).
+ *  Files live in one Drive folder, "TechClean ARCP - Approved documents". Drop the approved .docx in; the
+ *  feed serves the highest Rev whose name carries the document code. Names containing TRIAL or SUPERSEDED
+ *  are never served, so a trial copy can sit in the folder without reaching a plan. `updated` is the file's
+ *  last change in Drive, so builders re-download only when the file itself changes. */
+const DOC_FOLDER = 'TechClean ARCP - Approved documents';
+const DOC_FEED = { template: /TC-ARCP-SSSP-001/i, methodlib: /TC-METH-LIB-001/i, swmsblank: /TC-SWMS-BLANK/i };
+function docFeed_(kind) {
+  const rx = DOC_FEED[kind], none = {ok: false, error: 'not published yet'};
+  const it = DriveApp.getFoldersByName(DOC_FOLDER);
+  if (!it.hasNext()) return none;
+  const revOf = n => { const m = /Rev\s*\.?\s*(\d+(?:\.\d+)*)/i.exec(n); return m ? m[1] : '0'; };
+  const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+  let best = null;
+  const files = it.next().getFiles();
+  while (files.hasNext()) {
+    const f = files.next(), n = f.getName();
+    if (!rx.test(n) || !/\.docx$/i.test(n) || /trial|superseded/i.test(n) || f.isTrashed()) continue;
+    const r = revOf(n), c = best ? cmp(r, best.r) : 1;
+    if (c > 0 || (c === 0 && f.getLastUpdated() > best.f.getLastUpdated())) best = {f: f, r: r};
+  }
+  if (!best) return none;
+  const f = best.f;
+  return {ok: true, name: f.getName(), rev: best.r,
+    updated: Utilities.formatDate(f.getLastUpdated(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm"),
+    b64: Utilities.base64Encode(f.getBlob().getBytes())};
 }
